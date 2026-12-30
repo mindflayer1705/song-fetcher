@@ -1,10 +1,12 @@
 """Song Fetcher: Free recordings (max lossy quality), lyrics, and emotional Instagram anime story agent."""
 
 from .config import Settings
+from .famous_songs import FamousSongInfo, parse_song_input, resolve_famous_song
 from .lyrics import LyricsLine, LyricsResult, fetch_lyrics
 from .models import AudioSpecs, AudioVariant, SongResult, TrackCandidate
 from .service import SongFetcher, SongFetchError
 from .story_agent import StoryAgent
+from .storyboard import render_scene_svg
 from .story_engine import StoryPlan, StoryScene
 from .verifier import VerificationReport, verify_story_package
 
@@ -22,6 +24,7 @@ def search_songs(query: str, **kwargs) -> tuple[list[TrackCandidate], dict[str, 
 __all__ = [
     "AudioSpecs",
     "AudioVariant",
+    "FamousSongInfo",
     "LyricsLine",
     "LyricsResult",
     "Settings",
@@ -35,6 +38,9 @@ __all__ = [
     "VerificationReport",
     "fetch_lyrics",
     "fetch_song",
+    "parse_song_input",
+    "render_scene_svg",
+    "resolve_famous_song",
     "search_songs",
     "verify_story_package",
 ]

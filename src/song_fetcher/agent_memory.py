@@ -110,6 +110,14 @@ class AgentMemory:
                 ),
             )
 
+    def get_story_payload(self, story_id: str) -> dict[str, Any] | None:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT payload_json FROM stories WHERE story_id = ?",
+                (story_id,),
+            ).fetchone()
+        return json.loads(row[0]) if row else None
+
     def recent_fingerprints(self, limit: int = 20) -> set[str]:
         with self._connect() as conn:
             rows = conn.execute(

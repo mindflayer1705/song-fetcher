@@ -13,6 +13,7 @@ LYRICS_OVH_URL = "https://api.lyrics.ovh/v1/{artist}/{title}"
 
 _LRC_LINE_RE = re.compile(r"\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]\s*(.*)")
 _WORD_RE = re.compile(r"[a-z]{3,}")
+_SHORT_TITLE_RE = re.compile(r"[a-z0-9]+")
 
 EMOTION_KEYWORDS: dict[str, set[str]] = {
     "sadness": {
@@ -30,6 +31,7 @@ EMOTION_KEYWORDS: dict[str, set[str]] = {
         "love", "heart", "kiss", "hold", "forever", "always", "darling", "baby", "sweet", "warm",
         "together", "smile", "eyes", "touch", "dream", "romance", "romantic", "adore", "mine",
         "yours", "belong", "soul", "glow", "dance", "tender", "embrace", "affection", "wedding",
+        "liked", "back", "come", "looked", "strings", "attached",
     },
     "bittersweet": {
         "bittersweet", "almost", "used", "maybe", "someday", "still", "quiet", "window", "train",
@@ -141,7 +143,7 @@ def parse_lrc(lrc_text: str) -> list[LyricsLine]:
         else:
             frac = int(frac_str) / 1000.0
         text = m.group(4).strip()
-        if not text:
+        if not text or text in {"♪", "♫", "..."}:
             continue
         lines.append(LyricsLine(time_sec=mins * 60 + secs + frac, text=text))
     lines.sort(key=lambda x: x.time_sec)
@@ -155,8 +157,12 @@ def _clean_query_part(text: str) -> str:
 
 
 def _title_overlap(a: str, b: str) -> float:
-    ta = set(_WORD_RE.findall((a or "").lower()))
-    tb = set(_WORD_RE.findall((b or "").lower()))
+    na = (a or "").strip().lower().rstrip(".")
+    nb = (b or "").strip().lower().rstrip(".")
+    if na and nb and na == nb:
+        return 1.0
+    ta = set(_SHORT_TITLE_RE.findall(na))
+    tb = set(_SHORT_TITLE_RE.findall(nb))
     if not ta or not tb:
         return 0.0
     return len(ta & tb) / max(len(ta), len(tb))

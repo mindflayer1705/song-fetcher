@@ -3,11 +3,12 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from pydantic import BaseModel, Field
 
 from .config import Settings
+from .famous_songs import resolve_famous_song
 from .quality import get_ffmpeg_binary
 from .service import SongFetcher, SongFetchError
 from .story_agent import StoryAgent
@@ -49,12 +50,31 @@ class StoryOnlyRequest(BaseModel):
     song_duration_sec: float | None = Field(default=None, gt=0)
     song_tags: list[str] = Field(default_factory=list)
     duration_sec: float = Field(default=60.0, ge=10.0, le=300.0)
-    outro_sec: float | None = Field(default=None, ge=5.0, le=30.0)
+    outro_sec: float | None = Field(default=None, ge=5.0, le=25.0)
     emotion: str | None = Field(default=None)
     world_setting: str | None = Field(default=None)
     hook_style: str | None = Field(default=None)
     twist_type: str | None = Field(default=None)
+    visual_style: str = Field(default="spider_vector")
     custom_theme: str = Field(default="")
+
+
+class FamousSongRequest(BaseModel):
+    song: str = Field(..., min_length=1, description="e.g. 'K. by Cigarettes After Sex'")
+    artist: str = Field(default="", description="Optional explicit artist name")
+    duration_sec: float = Field(default=60.0, ge=10.0, le=300.0)
+    outro_sec: float | None = Field(default=None, ge=5.0, le=25.0)
+    emotion: str | None = Field(default=None)
+    world_setting: str | None = Field(default=None)
+    hook_style: str | None = Field(default=None)
+    twist_type: str | None = Field(default=None)
+    visual_style: str = Field(default="spider_vector")
+    custom_theme: str = Field(default="")
+
+
+class ResolveSongRequest(BaseModel):
+    song: str = Field(..., min_length=1)
+    artist: str = Field(default="")
 
 
 class StoryPackageRequest(BaseModel):
@@ -247,13 +267,71 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             world_setting=req.world_setting,
             hook_style=req.hook_style,
             twist_type=req.twist_type,
+            visual_style=req.visual_style,
             custom_theme=req.custom_theme,
         )
         return {
             "story": story.to_dict(),
             "lyrics": lyr.to_dict(),
             "verification": report.to_dict(),
+            "storyboard_frames": [sc.storyboard_url for sc in story.scenes],
         }
+
+    @app.post("/resolve-song")
+    def resolve_song_endpoint(req: ResolveSongRequest) -> dict:
+        info = resolve_famous_song(
+            req.song,
+            artist=req.artist,
+            timeout_sec=min(12.0, cfg.request_timeout_sec),
+            user_agent=cfg.user_agent,
+        )
+        if info is None:
+            raise HTTPException(status_code=404, detail=f"Could not resolve '{req.song}'")
+        lyrics = story_agent.get_lyrics(info.title, info.artist, duration_sec=info.duration_sec, tags=[info.genre])
+        return {"famous_song": info.to_dict(), "lyrics": lyrics.to_dict()}
+
+    @app.post("/famous-story")
+    def famous_story(req: FamousSongRequest) -> dict:
+        return story_agent.create_famous_song_story(
+            req.song,
+            artist=req.artist,
+            video_duration_sec=req.duration_sec,
+            outro_sec=req.outro_sec,
+            emotion=req.emotion,
+            world_setting=req.world_setting,
+            hook_style=req.hook_style,
+            twist_type=req.twist_type,
+            visual_style=req.visual_style,
+            custom_theme=req.custom_theme,
+        )
+
+    @app.get("/storyboard/{story_id}/{scene_index}.svg")
+    def storyboard_svg(story_id: str, scene_index: int) -> Response:
+        try:
+            svg = story_agent.render_storyboard_svg(story_id, scene_index)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return Response(content=svg, media_type="image/svg+xml")
+
+    @app.post("/upload-audio")
+    async def upload_audio(
+        request: Request,
+        filename: str = Query(..., min_length=1, description="Original filename (e.g. my_licensed_song.mp3)"),
+        format: Literal["mp3", "m4a", "opus", "ogg"] | None = Query(default=None),
+        max_bitrate_kbps: int | None = Query(default=None, ge=96, le=320),
+        story_id: str | None = Query(default=None),
+    ) -> dict:
+        raw = await request.body()
+        try:
+            return story_agent.process_uploaded_audio(
+                raw,
+                filename,
+                target_format=format,
+                max_bitrate_kbps=max_bitrate_kbps,
+                story_id=story_id,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @app.post("/story-package")
     def story_package(req: StoryPackageRequest) -> dict:

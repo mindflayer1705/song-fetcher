@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Song Fetcher &amp; Anime Story Studio</title>
+  <title>Song Fetcher &amp; Spider-Verse Vector Story Studio</title>
   <style>
     :root {
       --bg: #0b0e17;
@@ -26,43 +26,39 @@
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
       background:
-        radial-gradient(circle at 12% 8%, rgba(124, 108, 240, 0.14), transparent 36%),
-        radial-gradient(circle at 88% 12%, rgba(244, 114, 182, 0.11), transparent 32%),
+        radial-gradient(circle at 12% 8%, rgba(124, 108, 240, 0.16), transparent 36%),
+        radial-gradient(circle at 88% 12%, rgba(244, 114, 182, 0.13), transparent 34%),
         var(--bg);
       color: var(--text);
       min-height: 100vh;
     }
     a { color: var(--cyan); }
-    .container { max-width: 1240px; margin: 0 auto; padding: 20px 18px 60px; }
+    .container { max-width: 1280px; margin: 0 auto; padding: 20px 18px 64px; }
     header {
       display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between;
       padding: 18px 22px; background: rgba(19, 24, 39, 0.92); border: 1px solid var(--border);
       border-radius: var(--radius); box-shadow: var(--shadow); margin-bottom: 18px;
     }
     .brand h1 { margin: 0; font-size: 1.35rem; letter-spacing: -0.02em; }
-    .brand p { margin: 4px 0 0; color: var(--muted); font-size: 0.88rem; }
+    .brand p { margin: 4px 0 0; color: var(--muted); font-size: 0.87rem; }
     .status-strip { display: flex; flex-wrap: wrap; gap: 8px; }
     .pill {
       display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px;
-      border-radius: 999px; font-size: 0.78rem; background: var(--panel-2);
+      border-radius: 999px; font-size: 0.77rem; background: var(--panel-2);
       border: 1px solid var(--border); color: var(--muted);
     }
     .pill.ok { color: var(--ok); border-color: rgba(52, 211, 153, 0.35); background: rgba(52, 211, 153, 0.08); }
     .pill.warn { color: var(--warn); border-color: rgba(251, 191, 36, 0.35); background: rgba(251, 191, 36, 0.08); }
     .pill.err { color: var(--err); border-color: rgba(251, 113, 133, 0.35); background: rgba(251, 113, 133, 0.08); }
-    .pill.accent { color: #d6ccff; border-color: rgba(124, 108, 240, 0.45); background: rgba(124, 108, 240, 0.14); }
-    nav.tabs {
-      display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px;
-    }
+    .pill.accent { color: #ddd6fe; border-color: rgba(124, 108, 240, 0.45); background: rgba(124, 108, 240, 0.14); }
+    nav.tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
     nav.tabs button {
       background: var(--panel); color: var(--muted); border: 1px solid var(--border);
       padding: 10px 16px; border-radius: 10px; font-weight: 600; cursor: pointer;
-      transition: all 0.15s ease;
     }
-    nav.tabs button:hover { color: var(--text); border-color: var(--accent); }
     nav.tabs button.active {
       background: linear-gradient(135deg, var(--accent), #5b4ce0);
-      color: #fff; border-color: transparent; box-shadow: 0 6px 18px rgba(124, 108, 240, 0.32);
+      color: #fff; border-color: transparent;
     }
     .tab-pane { display: none; }
     .tab-pane.active { display: block; }
@@ -71,46 +67,44 @@
       padding: 20px; margin-bottom: 16px; box-shadow: var(--shadow);
     }
     .card h2 { margin: 0 0 12px; font-size: 1.08rem; }
-    .card h3 { margin: 14px 0 8px; font-size: 0.96rem; color: #dbeafe; }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+    .card h3 { margin: 14px 0 8px; font-size: 0.95rem; color: #dbeafe; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 14px; }
     .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
-    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
-    label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; }
+    .preview-layout { display: grid; grid-template-columns: 320px 1fr; gap: 18px; align-items: start; }
+    @media (max-width: 820px) { .preview-layout { grid-template-columns: 1fr; } }
+    label { display: block; font-size: 0.77rem; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
     input, select, textarea {
       width: 100%; background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
       border-radius: 9px; padding: 9px 11px; font-size: 0.9rem; outline: none;
     }
-    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
-    textarea { min-height: 70px; resize: vertical; font-family: inherit; }
+    input:focus, select:focus { border-color: var(--accent); }
     .check-row { display: flex; align-items: center; gap: 8px; margin-top: 22px; }
     .check-row input { width: auto; }
     .btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 7px;
       padding: 10px 18px; border-radius: 10px; border: 1px solid var(--border);
       background: var(--panel-2); color: var(--text); font-weight: 600; cursor: pointer;
-      font-size: 0.9rem; transition: 0.15s ease;
+      font-size: 0.9rem;
     }
     .btn:hover { border-color: var(--accent); }
-    .btn.primary {
-      background: linear-gradient(135deg, var(--accent), var(--accent-2));
-      border: none; color: #fff;
-    }
+    .btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); border: none; color: #fff; }
     .btn.sm { padding: 5px 10px; font-size: 0.76rem; border-radius: 7px; }
     .btn:disabled { opacity: 0.55; cursor: not-allowed; }
-    .row-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
+    .row-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
     .timeline-bar {
       display: flex; width: 100%; height: 34px; border-radius: 10px; overflow: hidden;
       border: 1px solid var(--border); margin: 12px 0;
     }
     .tl-seg {
-      display: flex; align-items: center; justify-content: center; font-size: 0.72rem;
+      display: flex; align-items: center; justify-content: center; font-size: 0.7rem;
       font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; padding: 0 4px;
-      border-right: 1px solid rgba(11, 14, 23, 0.5);
+      border-right: 1px solid rgba(11, 14, 23, 0.5); cursor: pointer;
     }
     .tl-hook { background: #ec4899; }
     .tl-setup { background: #3b82f6; }
     .tl-build { background: #6366f1; }
-    .tl-twist { background: #f59e0b; color: #111; }
+    .tl-twist { background: #facc15; color: #111; }
     .tl-outro_song { background: linear-gradient(90deg, #10b981, #06b6d4); }
     .scene-card {
       background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px;
@@ -122,24 +116,34 @@
     }
     .scene-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
     .muted { color: var(--muted); font-size: 0.85rem; }
-    .mono, pre {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.82rem;
-    }
+    .mono, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.81rem; }
     pre {
       background: #090c14; border: 1px solid var(--border); border-radius: 10px;
-      padding: 13px; overflow-x: auto; color: #dbeafe; margin: 8px 0;
-      position: relative;
+      padding: 12px; overflow-x: auto; color: #dbeafe; margin: 8px 0; white-space: pre-wrap;
     }
     audio { width: 100%; margin-top: 8px; }
+    .phone-frame {
+      background: #05070d; border: 3px solid #334155; border-radius: 26px; padding: 10px;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.6);
+    }
+    #previewCanvas { width: 100%; height: auto; border-radius: 18px; display: block; background: #0c1228; }
+    .storyboard-strip {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(125px, 1fr)); gap: 10px; margin-top: 10px;
+    }
+    .sb-thumb {
+      border: 2px solid var(--border); border-radius: 10px; overflow: hidden; cursor: pointer;
+      background: #090c14; transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+    .sb-thumb:hover { transform: translateY(-2px); border-color: var(--accent-2); }
+    .sb-thumb img { width: 100%; display: block; }
+    .sb-thumb span { display: block; padding: 4px 6px; font-size: 0.7rem; color: var(--muted); text-align: center; }
+    .famous-card { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+    .famous-card img { width: 96px; height: 96px; border-radius: 12px; object-fit: cover; border: 1px solid var(--border); }
     .bar-row { display: grid; grid-template-columns: 140px 1fr 70px; gap: 10px; align-items: center; margin: 6px 0; font-size: 0.84rem; }
     .bar-track { height: 10px; background: #0d1220; border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
     .bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
-    .check-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 7px; }
-    .check-item {
-      padding: 7px 10px; border-radius: 8px; font-size: 0.78rem;
-      background: var(--panel-2); border: 1px solid var(--border);
-    }
+    .check-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(225px, 1fr)); gap: 7px; }
+    .check-item { padding: 7px 10px; border-radius: 8px; font-size: 0.77rem; background: var(--panel-2); border: 1px solid var(--border); }
     .check-item.pass { border-color: rgba(52, 211, 153, 0.35); color: #a7f3d0; }
     .check-item.fail { border-color: rgba(251, 113, 133, 0.5); color: #fecdd3; }
     .toast {
@@ -159,17 +163,15 @@
   <div class="container">
     <header>
       <div class="brand">
-        <h1>Song Fetcher &amp; Anime Story Studio</h1>
-        <p>Max-lossy free recordings (never FLAC/LDAC) + Lyrics + Emotional Instagram Reels Storylines</p>
+        <h1>Song Fetcher &amp; Spider-Verse Vector Story Studio</h1>
+        <p>Famous Song Understanding + Real Lyrics + Voiceover Script + 9:16 Vector Video Preview + 15–20s Full-Volume Outro</p>
       </div>
-      <div class="status-strip" id="statusStrip">
-        <span class="pill">Connecting…</span>
-      </div>
+      <div class="status-strip" id="statusStrip"><span class="pill">Connecting…</span></div>
     </header>
 
     <nav class="tabs">
-      <button class="active" data-tab="studio">Story Studio</button>
-      <button data-tab="fetcher">Song Fetcher</button>
+      <button class="active" data-tab="studio">Story Studio &amp; Preview</button>
+      <button data-tab="fetcher">Free Song Fetcher</button>
       <button data-tab="insights">Audience &amp; Feedback</button>
       <button data-tab="connect">Connect Project</button>
     </nav>
@@ -177,24 +179,36 @@
     <!-- TAB 1: STORY STUDIO -->
     <section id="tab-studio" class="tab-pane active">
       <div class="card">
-        <h2>Generate Song + Lyrics + Timed Instagram Anime Story</h2>
+        <h2>Turn ANY Famous Song (or Free Track) into a Vector Story + Voiceover + Live Preview</h2>
         <div class="grid-4">
           <div>
             <label for="stMode">Mode</label>
             <select id="stMode">
-              <option value="story_to_song">Emotion / World → Auto Song → Story</option>
-              <option value="song_to_story">Song Query → Story</option>
-              <option value="story_only">Story Only (no audio download)</option>
+              <option value="famous_song">Famous Song → Lyrics → Vector Story</option>
+              <option value="story_to_song">Auto Free Song → Story</option>
+              <option value="song_to_story">Free Song Query → Story</option>
+              <option value="story_only">Story Only (no audio lookup)</option>
             </select>
           </div>
-          <div>
-            <label for="stQuery">Song Query / Title</label>
-            <input id="stQuery" placeholder="e.g. calm piano (optional in auto mode)" />
+          <div style="grid-column: span 2;">
+            <label for="stQuery">Song &amp; Artist</label>
+            <input id="stQuery" value="K. by Cigarettes After Sex" placeholder="e.g. K. by Cigarettes After Sex" />
           </div>
           <div>
-            <label for="stEmotion">Emotion</label>
+            <label for="stStyle">Visual Style</label>
+            <select id="stStyle">
+              <option value="spider_vector">Spider-Verse Vector Graphics</option>
+              <option value="comic_noir">Comic Noir Vector</option>
+              <option value="anime_cinema">Anime Cinema</option>
+              <option value="slice_of_life_anime">Slice-of-Life Anime</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-4" style="margin-top: 12px;">
+          <div>
+            <label for="stEmotion">Emotion (auto-detected from lyrics)</label>
             <select id="stEmotion">
-              <option value="">Auto (learn / from lyrics)</option>
+              <option value="">Auto (from song &amp; lyrics)</option>
               <option value="sadness">Sadness</option>
               <option value="heartbreak">Heartbreak</option>
               <option value="love">Love</option>
@@ -210,7 +224,6 @@
           <div>
             <label for="stWorld">World Setting</label>
             <select id="stWorld">
-              <option value="">Auto (adaptive)</option>
               <option value="everyday">Everyday Real-Life</option>
               <option value="slice_of_life">Slice of Life</option>
               <option value="fantasy">Fantasy</option>
@@ -218,61 +231,46 @@
               <option value="cyberpunk">Cyberpunk</option>
             </select>
           </div>
-        </div>
-        <div class="grid-4" style="margin-top: 12px;">
           <div>
             <label for="stDuration">Video Duration (sec)</label>
             <input id="stDuration" type="number" min="10" max="300" value="60" />
           </div>
           <div>
-            <label for="stOutro">Final Song Outro (15–20s)</label>
+            <label for="stOutro">Final Full-Vol Outro (15–20s)</label>
             <input id="stOutro" type="number" min="15" max="20" value="18" />
-          </div>
-          <div>
-            <label for="stFormat">Max Lossy Format</label>
-            <select id="stFormat">
-              <option value="mp3">MP3 (up to 320 kbps)</option>
-              <option value="m4a">M4A / AAC (up to 256 kbps)</option>
-              <option value="opus">Opus (up to 256 kbps)</option>
-              <option value="ogg">Ogg Vorbis (-q:a 9)</option>
-            </select>
-          </div>
-          <div>
-            <label for="stBitrate">Max Bitrate (kbps)</label>
-            <input id="stBitrate" type="number" min="96" max="320" value="320" />
           </div>
         </div>
         <div class="grid-3" style="margin-top: 12px;">
           <div>
-            <label for="stTheme">Custom Story Element / Theme (optional)</label>
-            <input id="stTheme" placeholder="e.g. forgotten letter at a rainy train station" />
+            <label for="stTheme">Extra Theme / Hook Idea (optional)</label>
+            <input id="stTheme" placeholder="e.g. unsent letter at a rainy train station" />
           </div>
           <div>
-            <label for="stOutDir">Video Project Output Folder (optional)</label>
+            <label for="stOutDir">Video Project Output Folder (free modes)</label>
             <input id="stOutDir" placeholder="Uses server default output_dir" />
           </div>
           <div class="check-row">
             <input id="stCommercial" type="checkbox" checked />
-            <label for="stCommercial" style="margin:0;color:var(--text);">Commercial-safe licenses only (CC0/PD/CC-BY)</label>
+            <label for="stCommercial" style="margin:0;color:var(--text);">Commercial-OK free tracks only</label>
           </div>
         </div>
         <div class="row-actions">
-          <button class="btn primary" id="btnGenStory">Generate Verified Story Package</button>
-          <span class="muted" id="studioStatus">Ready.</span>
+          <button class="btn primary" id="btnGenStory">Generate Story + Live Vector Preview</button>
+          <span class="muted" id="studioStatus">Ready — try "K. by Cigarettes After Sex"!</span>
         </div>
       </div>
 
       <div id="storyResult" class="hidden"></div>
     </section>
 
-    <!-- TAB 2: SONG FETCHER -->
+    <!-- TAB 2: FREE SONG FETCHER -->
     <section id="tab-fetcher" class="tab-pane">
       <div class="card">
-        <h2>Search &amp; Download Free Recordings (Max Lossy Quality)</h2>
+        <h2>Search &amp; Download Legally Free Recordings (Max Lossy Quality)</h2>
         <div class="grid-4">
           <div style="grid-column: span 2;">
             <label for="sfQuery">Search Query</label>
-            <input id="sfQuery" placeholder="e.g. melancholic piano, uplifting cinematic, rain lofi" />
+            <input id="sfQuery" placeholder="e.g. melancholic dream guitar, sad piano" />
           </div>
           <div>
             <label for="sfFormat">Output Format</label>
@@ -302,44 +300,19 @@
       <div class="grid-2">
         <div class="card">
           <h2>Learned Audience Insights</h2>
-          <div id="insightsContent" class="muted">Loading insights…</div>
+          <div id="insightsContent" class="muted">Loading…</div>
         </div>
         <div class="card">
           <h2>Log Instagram Reels Metrics</h2>
-          <p class="muted">Send real performance metrics so the agent adapts future emotions, worlds, hooks, and twists.</p>
           <div class="grid-2">
-            <div>
-              <label for="fbStoryId">Story ID</label>
-              <select id="fbStoryId"></select>
-            </div>
-            <div>
-              <label for="fbViews">Views</label>
-              <input id="fbViews" type="number" min="0" value="5000" />
-            </div>
-            <div>
-              <label for="fbWatch">Avg Watch (sec)</label>
-              <input id="fbWatch" type="number" min="0" step="0.1" value="44.0" />
-            </div>
-            <div>
-              <label for="fbCompletion">Completion Rate (0–1)</label>
-              <input id="fbCompletion" type="number" min="0" max="1" step="0.01" value="0.72" />
-            </div>
-            <div>
-              <label for="fbLikes">Likes</label>
-              <input id="fbLikes" type="number" min="0" value="650" />
-            </div>
-            <div>
-              <label for="fbComments">Comments</label>
-              <input id="fbComments" type="number" min="0" value="45" />
-            </div>
-            <div>
-              <label for="fbShares">Shares</label>
-              <input id="fbShares" type="number" min="0" value="180" />
-            </div>
-            <div>
-              <label for="fbSaves">Saves</label>
-              <input id="fbSaves" type="number" min="0" value="260" />
-            </div>
+            <div><label for="fbStoryId">Story ID</label><select id="fbStoryId"></select></div>
+            <div><label for="fbViews">Views</label><input id="fbViews" type="number" min="0" value="5000" /></div>
+            <div><label for="fbWatch">Avg Watch (sec)</label><input id="fbWatch" type="number" min="0" step="0.1" value="44.0" /></div>
+            <div><label for="fbCompletion">Completion Rate (0–1)</label><input id="fbCompletion" type="number" min="0" max="1" step="0.01" value="0.72" /></div>
+            <div><label for="fbLikes">Likes</label><input id="fbLikes" type="number" min="0" value="650" /></div>
+            <div><label for="fbComments">Comments</label><input id="fbComments" type="number" min="0" value="45" /></div>
+            <div><label for="fbShares">Shares</label><input id="fbShares" type="number" min="0" value="180" /></div>
+            <div><label for="fbSaves">Saves</label><input id="fbSaves" type="number" min="0" value="260" /></div>
           </div>
           <div class="row-actions">
             <button class="btn primary" id="btnSendFeedback">Save Feedback &amp; Update Brain</button>
@@ -356,68 +329,64 @@
     <!-- TAB 4: CONNECT PROJECT -->
     <section id="tab-connect" class="tab-pane">
       <div class="card">
-        <h2>Connect This Agent to Your AI Video Automation Project</h2>
+        <h2>Connect Your AI Video Project</h2>
         <p class="muted">
-          Keep <span class="mono">song-fetcher serve</span> running on this machine. Your video project calls
-          <span class="mono" id="baseUrlLabel">http://127.0.0.1:8765</span> and receives the downloaded max-lossy song,
-          lyrics, timed anime scenes (with final 15–20s song outro), Instagram caption, and 20/20 verification report.
-          Interactive API docs: <a href="/docs" target="_blank">/docs (Swagger UI)</a>.
+          Server: <span class="mono" id="baseUrlLabel">http://127.0.0.1:8765</span> ·
+          Swagger Docs: <a href="/docs" target="_blank">/docs</a> ·
+          Default Output Folder: <span class="mono" id="outDirLabel">./output</span>
         </p>
+        <h3>1. Famous Song → Lyrics → Spider-Verse Vector Story + Voiceover (Python)</h3>
+        <pre id="codeFamous"></pre>
+        <button class="btn sm" data-copy-target="codeFamous">Copy Famous Song API</button>
 
-        <h3>1. Python (HTTP — works from ANY separate project)</h3>
-        <pre id="codePythonHttp"></pre>
-        <button class="btn sm" data-copy-target="codePythonHttp">Copy Python HTTP</button>
+        <h3>2. Upload Your Own Licensed Song Copy (BYOA → Max Lossy)</h3>
+        <pre id="codeByoa"></pre>
+        <button class="btn sm" data-copy-target="codeByoa">Copy Upload API</button>
 
-        <h3>2. Node.js / TypeScript</h3>
-        <pre id="codeNode"></pre>
-        <button class="btn sm" data-copy-target="codeNode">Copy Node.js</button>
+        <h3>3. Free Royalty-Free Song + Story Package (Python)</h3>
+        <pre id="codeFree"></pre>
+        <button class="btn sm" data-copy-target="codeFree">Copy Free Package API</button>
 
-        <h3>3. PowerShell / cURL</h3>
-        <pre id="codeCurl"></pre>
-        <button class="btn sm" data-copy-target="codeCurl">Copy PowerShell</button>
-
-        <h3>4. Direct Python Import (same virtualenv)</h3>
-        <pre id="codePythonImport"></pre>
-        <button class="btn sm" data-copy-target="codePythonImport">Copy Python Import</button>
-
-        <h3>5. CLI Subprocess (JSON stdout)</h3>
+        <h3>4. CLI Shortcut</h3>
         <pre id="codeCli"></pre>
         <button class="btn sm" data-copy-target="codeCli">Copy CLI</button>
-
-        <h3>6. File Handoff Contract (written to <span class="mono" id="outDirLabel">./output</span>)</h3>
-        <pre>&lt;video_project_audio_dir&gt;/
-├── intro_bgm.mp3         # Max-lossy audio (MP3 320k / M4A 256k / Opus 256k — never FLAC/LDAC)
-├── intro_bgm.json        # License, attribution text, measured bitrate/sample rate, SHA-256
-└── intro_bgm.story.json  # Complete package: song + lyrics + scenes + 15–20s outro + Instagram copy + 20/20 report</pre>
       </div>
     </section>
   </div>
-
   <div class="toast" id="toast">Copied!</div>
 
   <script>
     const BASE = window.location.origin;
     const $ = (id) => document.getElementById(id);
     let lastPackage = null;
+    let playerState = { playing: false, t: 0, raf: null, lastTs: 0, audioEl: null };
+
+    const PALETTES = {
+      sadness: ["#0c1228", "#2563eb", "#7c3aed", "#38bdf8"],
+      heartbreak: ["#1a0d24", "#e11d48", "#6d28d9", "#fda4af"],
+      love: ["#1c0f24", "#ec4899", "#f97316", "#fde047"],
+      bittersweet: ["#13172e", "#6366f1", "#ec4899", "#fbbf24"],
+      nostalgia: ["#1d1522", "#f59e0b", "#db2777", "#fde68a"],
+      hope: ["#0e1b2d", "#0ea5e9", "#f59e0b", "#fef08a"],
+      surprise: ["#110c24", "#a855f7", "#ef4444", "#22d3ee"],
+      betrayal: ["#16090e", "#dc2626", "#4c1d95", "#fb7185"],
+      wonder: ["#07182c", "#06b6d4", "#8b5cf6", "#67e8f9"],
+      comfort: ["#1a1726", "#f59e0b", "#10b981", "#fde68a"],
+    };
 
     function toast(msg) {
-      const el = $("toast");
-      el.textContent = msg;
-      el.classList.add("show");
-      setTimeout(() => el.classList.remove("show"), 1800);
+      const el = $("toast"); el.textContent = msg; el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 1900);
     }
-
     function esc(s) {
       return String(s ?? "").replace(/[&<>"']/g, (c) => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
       }[c]));
     }
-
     function copyText(text) {
-      navigator.clipboard.writeText(text).then(() => toast("Copied to clipboard!")).catch(() => toast("Copy failed"));
+      navigator.clipboard.writeText(text).then(() => toast("Copied!")).catch(() => toast("Copy failed"));
     }
 
-    // Tabs
     document.querySelectorAll("nav.tabs button").forEach((btn) => {
       btn.addEventListener("click", () => {
         document.querySelectorAll("nav.tabs button").forEach((b) => b.classList.remove("active"));
@@ -427,66 +396,48 @@
         if (btn.dataset.tab === "insights") loadInsights();
       });
     });
-
-    document.querySelectorAll("[data-copy-target]").forEach((btn) => {
-      btn.addEventListener("click", () => copyText($(btn.dataset.copyTarget).textContent));
+    document.querySelectorAll("[data-copy-target]").forEach((b) => {
+      b.addEventListener("click", () => copyText($(b.dataset.copyTarget).textContent));
     });
 
     function buildSnippets(outputDir) {
       $("baseUrlLabel").textContent = BASE;
       $("outDirLabel").textContent = outputDir || "./output";
-      const safeDir = (outputDir || "C:/path/to/video_project/assets/audio").replace(/\\/g, "/");
-
-      $("codePythonHttp").textContent = `import requests
-
-resp = requests.post("${BASE}/story-package", json={
-    "emotion": "sadness",          # or omit and set "query": "calm piano"
+      $("codeFamous").textContent = `import requests
+pkg = requests.post("${BASE}/famous-story", json={
+    "song": "K. by Cigarettes After Sex",
+    "visual_style": "spider_vector",
     "world_setting": "everyday",
     "duration_sec": 60,
-    "outro_sec": 18,               # final 15-20s pure song outro
-    "format": "mp3",
-    "max_bitrate_kbps": 320,
-    "commercial_only": True,
-    "output_dir": "${safeDir}"
-}, timeout=120)
-pkg = resp.json()
-print("Audio:", pkg["song"]["file_path"])
-print("Story ID:", pkg["story"]["story_id"])
-print("Scenes:", len(pkg["story"]["scenes"]))
+    "outro_sec": 18
+}, timeout=60).json()
+
+print("Title:", pkg["story"]["title"])
+print("Lyrics:", pkg["lyrics"]["status"], len(pkg["lyrics"]["synced_lines"]))
+print("Voiceover script:\\n", pkg["story"]["voiceover_script"])
+print("SVG storyboard frames:", pkg["storyboard_frames"])
 print("Verification:", pkg["verification"]["passed_count"], "/", pkg["verification"]["total_checks"])`;
 
-      $("codeNode").textContent = `const res = await fetch("${BASE}/story-package", {
-  method: "POST",
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({
-    emotion: "sadness",
-    world_setting: "everyday",
-    duration_sec: 60,
-    outro_sec: 18,
-    format: "mp3",
-    commercial_only: true,
-    output_dir: "${safeDir}"
-  })
-});
-const pkg = await res.json();
-console.log(pkg.song.file_path, pkg.story.hook_line, pkg.verification);`;
+      $("codeByoa").textContent = `import requests
+with open("my_licensed_track.mp3", "rb") as f:
+    res = requests.post(
+        "${BASE}/upload-audio?filename=my_licensed_track.mp3&format=mp3&max_bitrate_kbps=320",
+        data=f.read(),
+        headers={"Content-Type": "application/octet-stream"},
+    )
+print(res.json()["file_path"], res.json()["specs"])`;
 
-      $("codeCurl").textContent = `Invoke-RestMethod -Method Post -Uri "${BASE}/story-package" \`
-  -ContentType "application/json" \`
-  -Body '{"emotion":"sadness","world_setting":"everyday","duration_sec":60,"outro_sec":18,"format":"mp3","commercial_only":true}'`;
+      $("codeFree").textContent = `import requests
+pkg = requests.post("${BASE}/story-package", json={
+    "emotion": "sadness",
+    "world_setting": "everyday",
+    "duration_sec": 60,
+    "outro_sec": 18,
+    "commercial_only": True,
+    "format": "mp3"
+}, timeout=120).json()`;
 
-      $("codePythonImport").textContent = `from song_fetcher import StoryAgent, Settings
-
-agent = StoryAgent(Settings(
-    output_dir=r"${safeDir}",
-    cache_dir=r".cache",
-    target_format="mp3",
-    max_lossy_bitrate_kbps=320,
-    commercial_only=True,
-))
-pkg = agent.create_story_package(emotion="sadness", world_setting="everyday", video_duration_sec=60)`;
-
-      $("codeCli").textContent = `song-fetcher story -e sadness -w everyday -d 60 --outro 18 --commercial-only --out "${safeDir}" --json`;
+      $("codeCli").textContent = `song-fetcher famous "K. by Cigarettes After Sex" --style spider_vector -d 60 --outro 18 --json`;
     }
 
     async function loadHealth() {
@@ -495,333 +446,465 @@ pkg = agent.create_story_package(emotion="sadness", world_setting="everyday", vi
           fetch("/health").then((r) => r.json()),
           fetch("/insights").then((r) => r.json()),
         ]);
-        const pills = [
+        $("statusStrip").innerHTML = [
           `<span class="pill ok">● Agent Online</span>`,
-          `<span class="pill accent">${esc(h.default_format.toUpperCase())} ≤ ${h.max_lossy_bitrate_kbps}k</span>`,
+          `<span class="pill accent">Spider-Verse Vector Default</span>`,
           `<span class="pill ${h.ffmpeg_available ? "ok" : "warn"}">ffmpeg: ${h.ffmpeg_available ? "ready" : "missing"}</span>`,
-          `<span class="pill">Cache: ${h.cache.entries} (${h.cache.total_mb} MB)</span>`,
           `<span class="pill">Stories: ${ins.total_stories}</span>`,
-          `<span class="pill">Top mood: ${esc(ins.recommendation.emotion)}</span>`,
-        ];
-        $("statusStrip").innerHTML = pills.join("");
-        if (!$("stOutDir").placeholder.includes("C:")) {
-          $("stOutDir").placeholder = h.output_dir;
-        }
+          `<span class="pill">Cache: ${h.cache.entries}</span>`,
+        ].join("");
         buildSnippets(h.output_dir);
-      } catch (err) {
-        $("statusStrip").innerHTML = `<span class="pill err">Offline: ${esc(err.message)}</span>`;
+      } catch (e) {
+        $("statusStrip").innerHTML = `<span class="pill err">Offline: ${esc(e.message)}</span>`;
       }
     }
 
+    // --- 9:16 Animated Spider-Verse Vector Canvas Preview ---
+    function wrapCanvas(ctx, text, maxW, maxLines) {
+      const words = (text || "").split(/\s+/).filter(Boolean);
+      const lines = []; let cur = "";
+      for (const w of words) {
+        const cand = cur ? cur + " " + w : w;
+        if (ctx.measureText(cand).width <= maxW) cur = cand;
+        else { if (cur) lines.push(cur); cur = w; if (lines.length >= maxLines - 1) break; }
+      }
+      if (cur && lines.length < maxLines) lines.push(cur);
+      return lines;
+    }
+
+    function drawPreviewFrame(t) {
+      const canvas = $("previewCanvas");
+      if (!canvas || !lastPackage) return;
+      const ctx = canvas.getContext("2d");
+      const W = canvas.width, H = canvas.height;
+      const st = lastPackage.story;
+      const scenes = st.scenes || [];
+      const sc = scenes.find((s) => t >= s.start_sec && t <= s.end_sec) || scenes[scenes.length - 1];
+      if (!sc) return;
+
+      const [bg, primary, secondary, highlight] = PALETTES[st.emotion] || PALETTES.bittersweet;
+      const localT = Math.max(0, Math.min(1, (t - sc.start_sec) / Math.max(0.1, sc.duration_sec)));
+      const accent = sc.is_song_outro ? "#10b981" : (sc.phase === "twist" ? "#facc15" : (sc.phase === "hook" ? "#ec4899" : primary));
+
+      // Background gradient
+      const grad = ctx.createLinearGradient(0, 0, W, H);
+      grad.addColorStop(0, bg);
+      grad.addColorStop(0.55, primary);
+      grad.addColorStop(1, secondary);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Halftone dot grid
+      ctx.fillStyle = "rgba(255,255,255,0.09)";
+      for (let y = 8; y < H; y += 16) {
+        for (let x = ((y / 16) % 2) * 8; x < W; x += 16) {
+          ctx.beginPath(); ctx.arc(x, y, sc.is_song_outro ? 2.1 : 1.5, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+
+      // Kinetic speed lines (Hook & Twist) or glowing shafts (Outro)
+      ctx.save();
+      if (sc.phase === "hook" || sc.phase === "twist") {
+        const spin = Math.sin(t * 7) * 0.06;
+        ctx.translate(W / 2, H * 0.42);
+        ctx.rotate(spin);
+        ctx.fillStyle = "rgba(255,255,255,0.10)";
+        for (let i = 0; i < 16; i++) {
+          const a = (i / 16) * Math.PI * 2;
+          ctx.beginPath(); ctx.moveTo(0, 0);
+          ctx.lineTo(Math.cos(a) * 520, Math.sin(a) * 520);
+          ctx.lineTo(Math.cos(a + 0.09) * 520, Math.sin(a + 0.09) * 520);
+          ctx.closePath(); ctx.fill();
+        }
+      } else {
+        ctx.fillStyle = sc.is_song_outro ? "rgba(255,255,255,0.09)" : "rgba(255,255,255,0.05)";
+        const drift = (t * 28) % 90;
+        for (let x = -120; x < W + 120; x += 90) {
+          ctx.beginPath();
+          ctx.moveTo(x + drift, 0); ctx.lineTo(x + drift + 36, 0);
+          ctx.lineTo(x + drift - 95, H); ctx.lineTo(x + drift - 135, H);
+          ctx.closePath(); ctx.fill();
+        }
+      }
+      ctx.restore();
+
+      // Outro bloom halo
+      if (sc.is_song_outro) {
+        const r = 78 + Math.sin(t * 3.2) * 14 + localT * 30;
+        const rg = ctx.createRadialGradient(W / 2, H * 0.40, 8, W / 2, H * 0.40, r * 1.6);
+        rg.addColorStop(0, "rgba(255,255,255,0.58)");
+        rg.addColorStop(0.5, highlight + "66");
+        rg.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = rg;
+        ctx.beginPath(); ctx.arc(W / 2, H * 0.40, r * 1.6, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Stylized geometric skyline (zooms slowly for camera motion)
+      const zoom = 1 + localT * 0.08;
+      ctx.save();
+      ctx.translate(W / 2, H * 0.68);
+      ctx.scale(zoom, zoom);
+      ctx.translate(-W / 2, -H * 0.68);
+      const bld = [0, 38, 70, 108, 150, 195, 240, 286, 330, 360];
+      const hs = [110, 165, 95, 190, 130, 205, 140, 175, 120];
+      ctx.fillStyle = "#070a14";
+      ctx.strokeStyle = highlight;
+      ctx.lineWidth = 1.6;
+      for (let i = 0; i < hs.length; i++) {
+        ctx.fillRect(bld[i], H * 0.72 - hs[i], bld[i + 1] - bld[i] + 2, hs[i] + 80);
+        ctx.strokeRect(bld[i], H * 0.72 - hs[i], bld[i + 1] - bld[i] + 2, hs[i]);
+      }
+
+      // Vector character silhouettes
+      const bob = Math.sin(t * 2.2) * 3;
+      const drawChar = (cx, cy, s, rim) => {
+        ctx.fillStyle = "#090d1b"; ctx.strokeStyle = rim; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(cx, cy - 42 * s + bob, 24 * s, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx - 46 * s, cy + 78 * s);
+        ctx.quadraticCurveTo(cx, cy - 16 * s + bob, cx + 46 * s, cy + 78 * s);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+      };
+      if (sc.phase === "setup") {
+        drawChar(W * 0.34, H * 0.56, 0.92, highlight);
+        drawChar(W * 0.66, H * 0.57, 0.88, accent);
+      } else if (sc.phase === "twist") {
+        // Chromatic RGB split silhouette flash
+        drawChar(W * 0.5 - 5, H * 0.54, 1.12, "#ff2a85");
+        drawChar(W * 0.5 + 5, H * 0.54, 1.12, "#22d3ee");
+        drawChar(W * 0.5, H * 0.54, 1.12, "#facc15");
+      } else {
+        drawChar(W * 0.5, H * 0.55, 1.05, sc.is_song_outro ? "#34d399" : highlight);
+      }
+      ctx.restore();
+
+      // Animated comic frame border
+      ctx.strokeStyle = highlight; ctx.lineWidth = 3; ctx.strokeRect(10, 10, W - 20, H - 20);
+      ctx.strokeStyle = accent; ctx.lineWidth = 2; ctx.strokeRect(14, 14, W - 28, H - 28);
+
+      // Top pills
+      ctx.fillStyle = accent;
+      ctx.fillRect(22, 24, 165, 28);
+      ctx.fillStyle = "#080b14"; ctx.font = "900 11px Segoe UI, sans-serif";
+      ctx.fillText(sc.is_song_outro ? `SONG FULL OUTRO` : `SCENE ${sc.scene_index} · ${sc.phase.toUpperCase()}`, 32, 42);
+      ctx.fillStyle = "rgba(6,10,20,0.82)"; ctx.fillRect(W - 96, 24, 74, 28);
+      ctx.fillStyle = "#fff"; ctx.font = "700 11px Consolas, monospace";
+      ctx.fillText(`${t.toFixed(1)}s`, W - 78, 42);
+
+      // Bottom caption card
+      ctx.fillStyle = "rgba(7, 10, 20, 0.84)";
+      ctx.fillRect(18, H - 185, W - 36, 142);
+      ctx.strokeStyle = accent; ctx.lineWidth = 2;
+      ctx.strokeRect(18, H - 185, W - 36, 142);
+      ctx.textAlign = "center";
+      ctx.font = "800 17px Segoe UI, sans-serif";
+      const capText = sc.is_song_outro ? (sc.lyric_cue || sc.on_screen_text) : sc.on_screen_text;
+      const lines = wrapCanvas(ctx, capText, W - 64, 3);
+      lines.forEach((ln, i) => {
+        ctx.fillStyle = "#05070e"; ctx.fillText(ln, W / 2 + 2, H - 146 + i * 24 + 2);
+        ctx.fillStyle = "#ffffff"; ctx.fillText(ln, W / 2, H - 146 + i * 24);
+      });
+      if (sc.lyric_cue && !sc.is_song_outro) {
+        ctx.fillStyle = highlight; ctx.font = "600 11px Segoe UI, sans-serif";
+        ctx.fillText("♪ " + sc.lyric_cue.slice(0, 44), W / 2, H - 56);
+      } else if (sc.is_song_outro) {
+        ctx.fillStyle = "#34d399"; ctx.font = "800 12px Segoe UI, sans-serif";
+        ctx.fillText("VO MUTED · SONG PLAYING 100% FULL VOLUME", W / 2, H - 56);
+      }
+      ctx.textAlign = "left";
+
+      // Audio mix meter bar (VO vs SONG)
+      const vo = sc.voiceover_volume_pct ?? (sc.is_song_outro ? 0 : 100);
+      const sg = sc.song_volume_pct ?? 30;
+      ctx.fillStyle = "#cbd5e1"; ctx.font = "700 10px Consolas, monospace";
+      ctx.fillText(`VO ${vo}%`, 22, H - 22);
+      ctx.fillStyle = "#1e293b"; ctx.fillRect(68, H - 30, 88, 9);
+      ctx.fillStyle = "#f472b6"; ctx.fillRect(68, H - 30, 0.88 * vo, 9);
+      ctx.fillStyle = "#cbd5e1"; ctx.fillText(`SONG ${sg}%`, 178, H - 22);
+      ctx.fillStyle = "#1e293b"; ctx.fillRect(240, H - 30, 96, 9);
+      ctx.fillStyle = "#34d399"; ctx.fillRect(240, H - 30, 0.96 * sg, 9);
+
+      const scrub = $("previewScrub");
+      if (scrub) scrub.value = t;
+      const lbl = $("previewTime");
+      if (lbl) lbl.textContent = `${t.toFixed(1)}s / ${st.duration_sec.toFixed(1)}s`;
+    }
+
+    function stopPreview() {
+      playerState.playing = false;
+      if (playerState.raf) cancelAnimationFrame(playerState.raf);
+      if (playerState.audioEl) { try { playerState.audioEl.pause(); } catch {} }
+      const b = $("btnPlayPreview"); if (b) b.textContent = "▶ Play Preview";
+    }
+
+    function tickPreview(ts) {
+      if (!playerState.playing || !lastPackage) return;
+      const dt = playerState.lastTs ? (ts - playerState.lastTs) / 1000 : 0.016;
+      playerState.lastTs = ts;
+      playerState.t += dt;
+      const maxD = lastPackage.story.duration_sec || 60;
+      if (playerState.t >= maxD) { playerState.t = maxD; drawPreviewFrame(playerState.t); stopPreview(); return; }
+      drawPreviewFrame(playerState.t);
+      playerState.raf = requestAnimationFrame(tickPreview);
+    }
+
     function renderStoryPackage(pkg) {
+      stopPreview();
       lastPackage = pkg;
+      playerState.t = 0;
       const st = pkg.story;
       const ver = pkg.verification;
       const lyr = pkg.lyrics;
+      const fs = pkg.famous_song || null;
       const sg = pkg.song || null;
       const sync = st.song_sync_plan;
       const total = st.duration_sec || 60;
 
       const tlHtml = st.scenes.map((sc) => {
         const pct = Math.max(4, (sc.duration_sec / total) * 100);
-        return `<div class="tl-seg tl-${esc(sc.phase)}" style="width:${pct}%" title="${esc(sc.phase)} ${sc.start_sec}s-${sc.end_sec}s (${sc.song_volume_pct}% song)">${esc(sc.phase === "outro_song" ? "OUTRO " + sc.duration_sec + "s" : sc.phase.toUpperCase())}</div>`;
+        return `<div class="tl-seg tl-${esc(sc.phase)}" data-jump="${sc.start_sec}" style="width:${pct}%">${esc(sc.phase === "outro_song" ? "OUTRO " + sc.duration_sec + "s" : sc.phase.toUpperCase())}</div>`;
       }).join("");
 
-      const songBlock = sg ? `
-        <div class="card">
-          <h2>Audio Delivered (Max Lossy Verified)</h2>
-          <div class="row-actions" style="margin-top:0">
-            <span class="pill accent">${esc(sg.specs.format.toUpperCase())} ${esc(sg.specs.bitrate_kbps || "?")} kbps</span>
-            <span class="pill">${esc(sg.specs.sample_rate || "?")} Hz · ${esc(sg.specs.channels || "?")} ch</span>
-            <span class="pill">${esc(sg.specs.duration_sec || "?")}s</span>
-            <span class="pill ${sg.commercial_allowed ? "ok" : "warn"}">${esc(sg.license_name)}</span>
-            <span class="pill ok">Lossless: ${sg.specs.is_lossless ? "YES (BUG)" : "NO"}</span>
-          </div>
-          <p class="muted" style="margin:10px 0 4px;"><strong>${esc(sg.title)}</strong> — ${esc(sg.artist)}</p>
-          <p class="muted mono" style="margin:0 0 8px;">${esc(sg.file_path)}</p>
-          ${sg.download_endpoint ? `<audio controls src="${esc(sg.download_endpoint)}"></audio>` : ""}
-          <p class="muted" style="margin:8px 0 0;">Attribution: ${esc(sg.attribution_text)} <button class="btn sm js-copy" data-copy-val="${esc(sg.attribution_text)}">Copy</button></p>
-        </div>
-      ` : "";
+      let songBlock = "";
+      if (fs) {
+        const soundalikeHtml = (pkg.legal_soundalike_queries || []).map((q) =>
+          `<button class="btn sm js-soundalike" data-q="${esc(q)}">Try free: ${esc(q)}</button>`
+        ).join(" ");
+        songBlock = `
+          <div class="card">
+            <h2>Resolved Famous Song &amp; Audio Options</h2>
+            <div class="famous-card">
+              ${fs.artwork_url ? `<img src="${esc(fs.artwork_url)}" alt="Cover art" />` : ""}
+              <div style="flex:1;min-width:220px;">
+                <h3 style="margin:0">${esc(fs.title)} — ${esc(fs.artist)}</h3>
+                <p class="muted" style="margin:4px 0;">${esc(fs.album || "")} ${fs.genre ? "· " + esc(fs.genre) : ""} ${fs.release_year ? "· " + esc(fs.release_year) : ""} ${fs.duration_sec ? "· " + Math.round(fs.duration_sec) + "s" : ""}</p>
+                <p class="muted" style="margin:4px 0;font-size:0.79rem;">${esc(fs.audio_note)}</p>
+                <div class="row-actions" style="margin-top:8px;">
+                  ${fs.official_url ? `<a class="btn sm" href="${esc(fs.official_url)}" target="_blank">Open Official Track</a>` : ""}
+                  <label class="btn sm" style="margin:0;cursor:pointer;">Upload Your Licensed MP3/M4A/WAV <input type="file" id="byoaInput" accept="audio/*" style="display:none" /></label>
+                  ${soundalikeHtml}
+                </div>
+                <span class="muted" id="byoaStatus"></span>
+              </div>
+            </div>
+            ${fs.preview_url ? `<p class="muted" style="margin:10px 0 0;font-size:0.77rem;">Official 30-sec legal preview (auto-syncs with the 9:16 preview player below):</p><audio id="storyAudioEl" controls src="${esc(fs.preview_url)}"></audio>` : `<audio id="storyAudioEl" controls class="hidden"></audio>`}
+          </div>`;
+      } else if (sg) {
+        songBlock = `
+          <div class="card">
+            <h2>Delivered Free Audio (${esc(sg.specs.format.toUpperCase())} ${esc(sg.specs.bitrate_kbps || "?")} kbps)</h2>
+            <p class="muted">${esc(sg.title)} — ${esc(sg.artist)} · ${esc(sg.license_name)} · Lossless: ${sg.specs.is_lossless ? "YES" : "NO"}</p>
+            ${sg.download_endpoint ? `<audio id="storyAudioEl" controls src="${esc(sg.download_endpoint)}"></audio>` : ""}
+          </div>`;
+      }
 
-      const charsHtml = st.characters.map((c) => `
-        <div class="scene-card">
-          <strong>${esc(c.name)}</strong> <span class="muted">(${esc(c.role)})</span>
-          <p class="muted" style="margin:5px 0;">${esc(c.visual_description)}</p>
-          <div class="pill">${esc(c.emotional_trait)}</div>
-        </div>
-      `).join("");
+      const sbHtml = st.scenes.map((sc) => `
+        <div class="sb-thumb" data-jump="${sc.start_sec}">
+          <img src="${esc(sc.storyboard_url)}" alt="Scene ${sc.scene_index}" loading="lazy" />
+          <span>#${sc.scene_index} ${esc(sc.phase)} (${sc.start_sec}–${sc.end_sec}s)</span>
+        </div>`).join("");
 
       const scenesHtml = st.scenes.map((sc) => `
         <div class="scene-card ${sc.is_song_outro ? "outro" : ""}">
           <div class="scene-head">
+            <strong>Scene ${sc.scene_index} · ${esc(sc.phase.replace("_", " ").toUpperCase())} (${sc.start_sec}s → ${sc.end_sec}s)</strong>
             <div>
-              <strong>Scene ${sc.scene_index} · ${esc(sc.phase.replace("_", " ").toUpperCase())}</strong>
-              <span class="pill" style="margin-left:6px">${sc.start_sec}s → ${sc.end_sec}s (${sc.duration_sec}s)</span>
-            </div>
-            <div>
+              <span class="pill">VO ${sc.voiceover_volume_pct}%</span>
               <span class="pill ${sc.is_song_outro ? "ok" : "accent"}">Song ${sc.song_volume_pct}%</span>
-              <span class="pill">Intensity ${sc.emotion_intensity}/10</span>
             </div>
           </div>
-          ${sc.narration ? `<p style="margin:6px 0;"><strong>Narration:</strong> ${esc(sc.narration)}</p>` : `<p class="muted" style="margin:6px 0;"><em>Pure song payoff — no voiceover clutter.</em></p>`}
-          <p class="muted" style="margin:4px 0;"><strong>On-screen text:</strong> ${esc(sc.on_screen_text)}</p>
+          ${sc.narration ? `<p style="margin:6px 0;"><strong>Voiceover:</strong> ${esc(sc.narration)}</p>` : `<p class="muted" style="margin:6px 0;"><em>Voiceover muted (0%) — Song plays at 100% FULL VOLUME.</em></p>`}
+          <p class="muted" style="margin:4px 0;"><strong>Delivery:</strong> ${esc(sc.voiceover_delivery)} · <strong>Camera:</strong> ${esc(sc.camera_motion)}</p>
           ${sc.lyric_cue ? `<p class="muted" style="margin:4px 0;color:#67e8f9;"><strong>♪ Lyric cue:</strong> ${esc(sc.lyric_cue)}</p>` : ""}
-          <p class="muted" style="margin:4px 0;"><strong>Camera:</strong> ${esc(sc.camera_motion)} · <strong>Audio:</strong> ${esc(sc.audio_cue)}</p>
-          <pre style="margin-top:8px;">${esc(sc.anime_visual_prompt)}</pre>
+          <pre>${esc(sc.anime_visual_prompt)}</pre>
           <button class="btn sm js-copy" data-copy-val="${esc(sc.anime_visual_prompt)}">Copy Visual Prompt</button>
-        </div>
-      `).join("");
+        </div>`).join("");
 
       const checksHtml = ver.checks.map((c) => `
-        <div class="check-item ${c.passed ? "pass" : "fail"}">
-          ${c.passed ? "✓" : "✗"} <strong>${esc(c.name)}</strong><br/>
-          <span class="muted">${esc(c.detail)}</span>
-        </div>
-      `).join("");
+        <div class="check-item ${c.passed ? "pass" : "fail"}">${c.passed ? "✓" : "✗"} <strong>${esc(c.name)}</strong><br/><span class="muted">${esc(c.detail)}</span></div>`
+      ).join("");
 
       const pkgCaption = st.instagram_packaging.caption + "\n\n" + st.instagram_packaging.hashtags.join(" ");
 
       $("storyResult").innerHTML = `
         <div class="card">
           <div class="scene-head">
-            <div>
-              <h2 style="margin:0">${esc(st.title)}</h2>
-              <p class="muted" style="margin:4px 0 0">${esc(st.logline)}</p>
-            </div>
+            <div><h2 style="margin:0">${esc(st.title)}</h2><p class="muted" style="margin:4px 0 0">${esc(st.logline)}</p></div>
             <div>
               <span class="pill ${ver.passed ? "ok" : "err"}">${ver.passed_count}/${ver.total_checks} Verified (${ver.score_pct}%)</span>
-              <span class="pill accent">${esc(st.emotion)} · ${esc(st.world_setting)}</span>
+              <span class="pill accent">${esc(st.visual_style)} · ${esc(st.emotion)}</span>
             </div>
           </div>
           <div class="timeline-bar">${tlHtml}</div>
-          <p class="muted">
-            <strong>Hook (0–3s):</strong> ${esc(st.hook_line)}<br/>
-            <strong>Plot Twist:</strong> ${esc(st.plot_twist)}<br/>
-            <strong>Song Outro Window:</strong> ${sync.outro_start_sec}s → ${sync.outro_end_sec}s (${sync.outro_duration_sec}s at ${sync.outro_volume_pct}% volume · offset ${sync.song_start_offset_sec}s · ${esc(sync.sync_strategy)})
-          </p>
           <div class="row-actions">
-            <button class="btn sm" id="btnCopyFullJson">Copy Full Package JSON</button>
+            <button class="btn sm" id="btnCopyFullJson">Copy Full JSON</button>
             <button class="btn sm" id="btnDownloadJson">Download .story.json</button>
-            <span class="pill">Story ID: ${esc(st.story_id)}</span>
+            <span class="pill">Outro Full Vol: ${sync.outro_start_sec}s → ${sync.outro_end_sec}s (${sync.outro_duration_sec}s)</span>
+            <span class="pill">Song Offset: ${sync.song_start_offset_sec}s (${esc(sync.sync_strategy)})</span>
           </div>
         </div>
         ${songBlock}
-        <div class="grid-2">
-          <div class="card">
-            <h2>Characters (Visual Consistency)</h2>
-            ${charsHtml}
+        <div class="card">
+          <h2>Live 9:16 Vector Video Preview &amp; Storyboard</h2>
+          <div class="preview-layout">
+            <div>
+              <div class="phone-frame">
+                <canvas id="previewCanvas" width="360" height="640"></canvas>
+              </div>
+              <div class="row-actions" style="justify-content:space-between;margin-top:10px;">
+                <button class="btn primary sm" id="btnPlayPreview">▶ Play Preview</button>
+                <button class="btn sm" id="btnResetPreview">↺ Restart</button>
+                <span class="mono muted" id="previewTime">0.0s / ${st.duration_sec.toFixed(1)}s</span>
+              </div>
+              <input id="previewScrub" type="range" min="0" max="${st.duration_sec}" step="0.1" value="0" style="margin-top:8px;" />
+            </div>
+            <div>
+              <h3 style="margin-top:0">Voiceover Script (ready for ElevenLabs / Edge-TTS)</h3>
+              <pre style="max-height:220px;overflow:auto;">${esc(st.voiceover_script)}</pre>
+              <button class="btn sm js-copy" data-copy-val="${esc(st.voiceover_script)}">Copy Full Voiceover Script</button>
+              <h3>9:16 Vector Storyboard Frames (click any frame to jump)</h3>
+              <div class="storyboard-strip">${sbHtml}</div>
+            </div>
           </div>
+        </div>
+        <div class="grid-2">
           <div class="card">
             <h2>Instagram Reels Packaging</h2>
-            <p class="muted" style="margin:0 0 4px;"><strong>Caption + Hashtags</strong></p>
             <pre>${esc(pkgCaption)}</pre>
             <button class="btn sm js-copy" data-copy-val="${esc(pkgCaption)}">Copy Caption</button>
-            <p class="muted" style="margin:12px 0 4px;"><strong>Pinned Comment:</strong> ${esc(st.instagram_packaging.pinned_comment)}</p>
-            <p class="muted" style="margin:4px 0;"><strong>Loop Note:</strong> ${esc(st.instagram_packaging.loop_note)}</p>
-            <p class="muted" style="margin:8px 0 4px;"><strong>Cover Prompt:</strong></p>
-            <pre>${esc(st.instagram_packaging.cover_frame_prompt)}</pre>
-          </div>
-        </div>
-        <div class="card">
-          <h2>Timed Scene Blueprint (${st.scenes.length} scenes)</h2>
-          ${scenesHtml}
-        </div>
-        <div class="grid-2">
-          <div class="card">
-            <h2>Lyrics (${esc(lyr.status)} · ${esc(lyr.source)})</h2>
-            <p class="muted">Detected mood: <strong>${esc(lyr.detected_emotion)}</strong> · Themes: ${esc((lyr.themes || []).join(", ") || "none")}</p>
-            <pre style="max-height:260px;overflow:auto;">${esc(lyr.plain_lyrics || "(Instrumental / no lyrics available for this free recording — story was built around mood, tags, and timing.)")}</pre>
+            <p class="muted" style="margin-top:10px;"><strong>Pinned comment:</strong> ${esc(st.instagram_packaging.pinned_comment)}</p>
           </div>
           <div class="card">
-            <h2>20-Point Automated Verification</h2>
-            <div class="check-grid">${checksHtml}</div>
+            <h2>Real Lyrics (${esc(lyr.status)} · ${esc(lyr.source)})</h2>
+            <p class="muted">Detected emotion: <strong>${esc(lyr.detected_emotion)}</strong> · Themes: ${esc((lyr.themes || []).join(", "))}</p>
+            <pre style="max-height:210px;overflow:auto;">${esc(lyr.plain_lyrics || "(Instrumental / no lyrics available)")}</pre>
           </div>
         </div>
+        <div class="card"><h2>Timed Scene Breakdown (${st.scenes.length} scenes)</h2>${scenesHtml}</div>
+        <div class="card"><h2>22-Point Automated Verification</h2><div class="check-grid">${checksHtml}</div></div>
       `;
       $("storyResult").classList.remove("hidden");
-      $("storyResult").querySelectorAll(".js-copy").forEach((b) => {
-        b.addEventListener("click", () => copyText(b.dataset.copyVal || ""));
+
+      playerState.audioEl = $("storyAudioEl");
+      drawPreviewFrame(0);
+
+      $("btnPlayPreview").onclick = () => {
+        if (playerState.playing) { stopPreview(); return; }
+        if (playerState.t >= st.duration_sec - 0.1) playerState.t = 0;
+        playerState.playing = true; playerState.lastTs = 0;
+        $("btnPlayPreview").textContent = "⏸ Pause Preview";
+        if (playerState.audioEl && playerState.audioEl.src) {
+          playerState.audioEl.currentTime = Math.min(playerState.t, 28);
+          playerState.audioEl.play().catch(() => {});
+        }
+        playerState.raf = requestAnimationFrame(tickPreview);
+      };
+      $("btnResetPreview").onclick = () => { stopPreview(); playerState.t = 0; drawPreviewFrame(0); };
+      $("previewScrub").oninput = (e) => { playerState.t = Number(e.target.value); drawPreviewFrame(playerState.t); };
+      $("storyResult").querySelectorAll("[data-jump]").forEach((el) => {
+        el.onclick = () => { playerState.t = Number(el.dataset.jump); drawPreviewFrame(playerState.t); };
       });
+      $("storyResult").querySelectorAll(".js-copy").forEach((b) => {
+        b.onclick = () => copyText(b.dataset.copyVal || "");
+      });
+      $("storyResult").querySelectorAll(".js-soundalike").forEach((b) => {
+        b.onclick = () => {
+          document.querySelector('[data-tab="fetcher"]').click();
+          $("sfQuery").value = b.dataset.q;
+          $("btnSearchSongs").click();
+        };
+      });
+      const byoa = $("byoaInput");
+      if (byoa) {
+        byoa.onchange = async () => {
+          const f = byoa.files[0]; if (!f) return;
+          $("byoaStatus").textContent = " Uploading & converting to max-lossy…";
+          const res = await fetch(`/upload-audio?filename=${encodeURIComponent(f.name)}&story_id=${encodeURIComponent(st.story_id)}`, {
+            method: "POST", body: await f.arrayBuffer(),
+          });
+          const data = await res.json();
+          if (!res.ok) { $("byoaStatus").textContent = " Error: " + (data.detail || "failed"); return; }
+          $("byoaStatus").textContent = ` Attached ${data.filename} (${data.specs.format.toUpperCase()} ${data.specs.bitrate_kbps}k)!`;
+          const aud = $("storyAudioEl");
+          if (aud) { aud.src = data.download_endpoint; aud.classList.remove("hidden"); playerState.audioEl = aud; }
+        };
+      }
       $("btnCopyFullJson").onclick = () => copyText(JSON.stringify(lastPackage, null, 2));
       $("btnDownloadJson").onclick = () => {
         const blob = new Blob([JSON.stringify(lastPackage, null, 2)], { type: "application/json" });
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = `${st.story_id}.story.json`;
-        a.click();
+        const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${st.story_id}.story.json`; a.click();
       };
       loadHealth();
     }
 
     $("btnGenStory").addEventListener("click", async () => {
-      const btn = $("btnGenStory");
-      const mode = $("stMode").value;
-      btn.disabled = true;
-      $("studioStatus").textContent = "Working… fetching audio/lyrics and verifying 20 checks…";
+      const btn = $("btnGenStory"); const mode = $("stMode").value;
+      btn.disabled = true; $("studioStatus").textContent = "Resolving song, lyrics, vector scenes & 22 checks…";
       try {
-        const payload = {
+        let url = "/famous-story";
+        let payload = {
           duration_sec: Number($("stDuration").value || 60),
           outro_sec: Number($("stOutro").value || 18),
           emotion: $("stEmotion").value || null,
-          world_setting: $("stWorld").value || null,
+          world_setting: $("stWorld").value || "everyday",
+          visual_style: $("stStyle").value,
           custom_theme: $("stTheme").value.trim(),
         };
-        let url = "/story-package";
-        if (mode === "story_only") {
-          url = "/story";
-          payload.song_title = $("stQuery").value.trim() || payload.emotion || "Untitled Track";
+        if (mode === "famous_song") {
+          payload.song = $("stQuery").value.trim() || "K. by Cigarettes After Sex";
+        } else if (mode === "story_only") {
+          url = "/story"; payload.song_title = $("stQuery").value.trim() || "Untitled Song";
         } else {
+          url = "/story-package";
           payload.query = mode === "song_to_story" ? ($("stQuery").value.trim() || null) : null;
-          payload.format = $("stFormat").value;
-          payload.max_bitrate_kbps = Number($("stBitrate").value || 320);
           payload.commercial_only = $("stCommercial").checked;
           if ($("stOutDir").value.trim()) payload.output_dir = $("stOutDir").value.trim();
         }
-        const res = await fetch(url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        });
+        const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || JSON.stringify(data));
         renderStoryPackage(data);
-        $("studioStatus").textContent = `Done! ${data.verification.passed_count}/${data.verification.total_checks} verified.`;
-      } catch (err) {
-        $("studioStatus").textContent = "Error: " + err.message;
-      } finally {
-        btn.disabled = false;
-      }
+        $("studioStatus").textContent = `Ready! ${data.verification.passed_count}/${data.verification.total_checks} verified.`;
+      } catch (e) {
+        $("studioStatus").textContent = "Error: " + e.message;
+      } finally { btn.disabled = false; }
     });
 
-    // Song Fetcher tab
     $("btnSearchSongs").addEventListener("click", async () => {
-      const q = $("sfQuery").value.trim();
-      if (!q) return toast("Enter a search query first.");
-      $("fetcherStatus").textContent = "Searching free catalogs…";
-      try {
-        const params = new URLSearchParams({
-          q,
-          limit: "10",
-          format: $("sfFormat").value,
-          commercial_only: String($("sfCommercial").checked),
-        });
-        const data = await fetch("/search?" + params).then((r) => r.json());
-        const rows = (data.results || []).map((c) => `
-          <tr>
-            <td><strong>${esc(c.title)}</strong><br/><span class="muted">${esc(c.artist)}</span></td>
-            <td>${esc(c.provider)}</td>
-            <td>${c.duration_sec ? Math.round(c.duration_sec) + "s" : "?"}</td>
-            <td><span class="pill ${c.commercial_allowed ? "ok" : "warn"}">${esc(c.license_name)}</span></td>
-            <td>${esc((c.variants || []).map(v => v.format.toUpperCase() + (v.is_lossless ? "*" : (v.bitrate_kbps ? " " + v.bitrate_kbps + "k" : ""))).slice(0, 3).join(", "))}</td>
-            <td>${c.score}</td>
-          </tr>
-        `).join("");
-        $("fetcherResult").innerHTML = `<div class="card"><h2>Results for "${esc(q)}" (${data.count})</h2><table><thead><tr><th>Track</th><th>Source</th><th>Dur</th><th>License</th><th>Formats (*→max lossy)</th><th>Score</th></tr></thead><tbody>${rows}</tbody></table></div>`;
-        $("fetcherStatus").textContent = `Found ${data.count} tracks.`;
-      } catch (err) {
-        $("fetcherStatus").textContent = "Error: " + err.message;
-      }
+      const q = $("sfQuery").value.trim(); if (!q) return toast("Enter a query first.");
+      $("fetcherStatus").textContent = "Searching…";
+      const data = await fetch("/search?" + new URLSearchParams({ q, limit: "10", format: $("sfFormat").value, commercial_only: String($("sfCommercial").checked) })).then((r) => r.json());
+      const rows = (data.results || []).map((c) => `<tr><td><strong>${esc(c.title)}</strong><br/><span class="muted">${esc(c.artist)}</span></td><td>${esc(c.provider)}</td><td>${c.duration_sec ? Math.round(c.duration_sec) + "s" : "?"}</td><td><span class="pill ${c.commercial_allowed ? "ok" : "warn"}">${esc(c.license_name)}</span></td><td>${c.score}</td></tr>`).join("");
+      $("fetcherResult").innerHTML = `<div class="card"><h2>Results (${data.count})</h2><table><thead><tr><th>Track</th><th>Source</th><th>Dur</th><th>License</th><th>Score</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+      $("fetcherStatus").textContent = `Found ${data.count}.`;
     });
 
     $("btnFetchBest").addEventListener("click", async () => {
-      const q = $("sfQuery").value.trim();
-      if (!q) return toast("Enter a search query first.");
-      $("fetcherStatus").textContent = "Downloading & transcoding to max lossy…";
-      try {
-        const res = await fetch("/fetch", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            query: q,
-            format: $("sfFormat").value,
-            commercial_only: $("sfCommercial").checked,
-          }),
-        });
-        const sg = await res.json();
-        if (!res.ok) throw new Error(sg.detail || "Fetch failed");
-        $("fetcherResult").innerHTML = `
-          <div class="card">
-            <h2>Downloaded: ${esc(sg.title)} — ${esc(sg.artist)}</h2>
-            <p><span class="pill ok">${esc(sg.specs.format.toUpperCase())} ${esc(sg.specs.bitrate_kbps || "?")} kbps</span>
-               <span class="pill">${esc(sg.license_name)}</span>
-               <span class="pill ok">Lossless: ${sg.specs.is_lossless ? "YES" : "NO"}</span></p>
-            <p class="mono muted">${esc(sg.file_path)}</p>
-            ${sg.download_endpoint ? `<audio controls src="${esc(sg.download_endpoint)}"></audio>` : ""}
-          </div>`;
-        $("fetcherStatus").textContent = sg.cached ? "Served from cache." : "Downloaded & verified.";
-        loadHealth();
-      } catch (err) {
-        $("fetcherStatus").textContent = "Error: " + err.message;
-      }
+      const q = $("sfQuery").value.trim(); if (!q) return toast("Enter a query first.");
+      $("fetcherStatus").textContent = "Downloading max-lossy…";
+      const res = await fetch("/fetch", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: q, format: $("sfFormat").value, commercial_only: $("sfCommercial").checked }) });
+      const sg = await res.json();
+      if (!res.ok) return ($("fetcherStatus").textContent = "Error: " + (sg.detail || "failed"));
+      $("fetcherResult").innerHTML = `<div class="card"><h2>${esc(sg.title)} — ${esc(sg.artist)}</h2><p class="mono muted">${esc(sg.file_path)}</p>${sg.download_endpoint ? `<audio controls src="${esc(sg.download_endpoint)}"></audio>` : ""}</div>`;
+      $("fetcherStatus").textContent = "Done!";
     });
 
-    // Insights tab
     function renderBars(title, items) {
-      if (!items || !items.length) return `<p class="muted"><strong>${esc(title)}:</strong> No feedback data yet.</p>`;
-      return `<h3>${esc(title)}</h3>` + items.slice(0, 5).map((it) => `
-        <div class="bar-row">
-          <span>${esc(it.value)}</span>
-          <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, it.avg_engagement_score)}%"></div></div>
-          <span class="mono">${it.avg_engagement_score}</span>
-        </div>
-      `).join("");
+      if (!items || !items.length) return `<p class="muted"><strong>${esc(title)}:</strong> No feedback yet.</p>`;
+      return `<h3>${esc(title)}</h3>` + items.slice(0, 5).map((it) => `<div class="bar-row"><span>${esc(it.value)}</span><div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, it.avg_engagement_score)}%"></div></div><span class="mono">${it.avg_engagement_score}</span></div>`).join("");
     }
-
     async function loadInsights() {
-      const [ins, st] = await Promise.all([
-        fetch("/insights").then((r) => r.json()),
-        fetch("/stories?limit=30").then((r) => r.json()),
-      ]);
-      $("insightsContent").innerHTML = `
-        <div class="row-actions" style="margin-top:0">
-          <span class="pill accent">Stories: ${ins.total_stories}</span>
-          <span class="pill ok">Feedback logs: ${ins.total_feedback_records}</span>
-        </div>
-        <p class="muted" style="margin-top:10px">Current best recipe: <strong>${esc(ins.recommendation.emotion)}</strong> · <strong>${esc(ins.recommendation.world_setting)}</strong> · <strong>${esc(ins.recommendation.hook_style)}</strong> · <strong>${esc(ins.recommendation.twist_type)}</strong></p>
-        ${renderBars("Top Emotions", ins.top_emotions)}
-        ${renderBars("Top Worlds", ins.top_worlds)}
-        ${renderBars("Top Hook Styles", ins.top_hook_styles)}
-        ${renderBars("Top Twist Types", ins.top_twist_types)}
-      `;
+      const [ins, st] = await Promise.all([fetch("/insights").then((r) => r.json()), fetch("/stories?limit=30").then((r) => r.json())]);
+      $("insightsContent").innerHTML = `<div class="row-actions" style="margin-top:0"><span class="pill accent">Stories: ${ins.total_stories}</span><span class="pill ok">Feedback: ${ins.total_feedback_records}</span></div>${renderBars("Top Emotions", ins.top_emotions)}${renderBars("Top Worlds", ins.top_worlds)}${renderBars("Top Hooks", ins.top_hook_styles)}${renderBars("Top Twists", ins.top_twist_types)}`;
       const list = st.stories || [];
-      $("fbStoryId").innerHTML = list.length
-        ? list.map((s) => `<option value="${esc(s.story_id)}">${esc(s.title)} (${esc(s.story_id)})</option>`).join("")
-        : `<option value="">No stories yet</option>`;
-      $("storiesTableWrap").innerHTML = list.length
-        ? `<table><thead><tr><th>Title</th><th>ID</th><th>Mood</th><th>World</th><th>Dur</th><th>Verified</th></tr></thead><tbody>` +
-          list.map((s) => `<tr><td>${esc(s.title)}</td><td class="mono">${esc(s.story_id)}</td><td>${esc(s.emotion)}</td><td>${esc(s.world_setting)}</td><td>${s.duration_sec}s</td><td>${s.verification_score}%</td></tr>`).join("") +
-          `</tbody></table>`
-        : "No stories generated yet.";
+      $("fbStoryId").innerHTML = list.length ? list.map((s) => `<option value="${esc(s.story_id)}">${esc(s.title)} (${esc(s.story_id)})</option>`).join("") : `<option value="">No stories yet</option>`;
+      $("storiesTableWrap").innerHTML = list.length ? `<table><thead><tr><th>Title</th><th>ID</th><th>Mood</th><th>Dur</th><th>Verified</th></tr></thead><tbody>` + list.map((s) => `<tr><td>${esc(s.title)}</td><td class="mono">${esc(s.story_id)}</td><td>${esc(s.emotion)}</td><td>${s.duration_sec}s</td><td>${s.verification_score}%</td></tr>`).join("") + `</tbody></table>` : "No stories yet.";
     }
-
     $("btnSendFeedback").addEventListener("click", async () => {
-      const story_id = $("fbStoryId").value;
-      if (!story_id) return toast("Generate a story first.");
-      $("fbStatus").textContent = "Saving…";
-      try {
-        const res = await fetch("/feedback", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            story_id,
-            views: Number($("fbViews").value || 0),
-            avg_watch_sec: Number($("fbWatch").value || 0),
-            completion_rate: Number($("fbCompletion").value || 0),
-            likes: Number($("fbLikes").value || 0),
-            comments: Number($("fbComments").value || 0),
-            shares: Number($("fbShares").value || 0),
-            saves: Number($("fbSaves").value || 0),
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "Failed");
-        $("fbStatus").textContent = `Saved! Engagement score: ${data.engagement_score}`;
-        loadInsights();
-        loadHealth();
-      } catch (err) {
-        $("fbStatus").textContent = "Error: " + err.message;
-      }
+      const story_id = $("fbStoryId").value; if (!story_id) return toast("Generate a story first.");
+      const res = await fetch("/feedback", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ story_id, views: Number($("fbViews").value || 0), avg_watch_sec: Number($("fbWatch").value || 0), completion_rate: Number($("fbCompletion").value || 0), likes: Number($("fbLikes").value || 0), comments: Number($("fbComments").value || 0), shares: Number($("fbShares").value || 0), saves: Number($("fbSaves").value || 0) }) });
+      const data = await res.json();
+      $("fbStatus").textContent = res.ok ? `Saved! Score ${data.engagement_score}` : "Error: " + (data.detail || "failed");
+      if (res.ok) { loadInsights(); loadHealth(); }
     });
 
     loadHealth();

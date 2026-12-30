@@ -197,8 +197,8 @@ def test_20_round_autonomous_story_verification(tmp_path: Path) -> None:
         )
         failed = [c.to_dict() for c in report.checks if not c.passed]
         assert report.passed, f"Round {round_idx + 1} failed: {failed}"
-        assert report.passed_count == 20
-        assert report.total_checks == 20
+        assert report.passed_count == 22
+        assert report.total_checks == 22
         assert story.emotion == emo
         assert story.world_setting == world
         assert out_lyr.status == lyr.status
@@ -240,7 +240,7 @@ def test_api_story_feedback_and_insights_flow(tmp_path: Path, monkeypatch) -> No
     assert r_story.status_code == 200
     body = r_story.json()
     assert body["verification"]["passed"] is True
-    assert body["verification"]["passed_count"] == 20
+    assert body["verification"]["passed_count"] == 22
     story_id = body["story"]["story_id"]
 
     r_fb = client.post(

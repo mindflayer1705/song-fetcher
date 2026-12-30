@@ -49,7 +49,8 @@ def test_dashboard_and_all_routes_served(tmp_path: Path) -> None:
     assert r_home.status_code == 200
     assert "Song Fetcher" in r_home.text
     assert "Story Studio" in r_home.text
-    assert "/story-package" in r_home.text
+    assert "/story-package" in r_home.text or "/famous-story" in r_home.text
+    assert "previewCanvas" in r_home.text
     # Ensure no fragile inline single-quoted onclick JSON handlers remain
     assert "onclick='copyText(" not in r_home.text
 
@@ -59,7 +60,12 @@ def test_dashboard_and_all_routes_served(tmp_path: Path) -> None:
     r_schema = client.get("/openapi.json")
     assert r_schema.status_code == 200
     paths = set(r_schema.json()["paths"].keys())
-    expected = {"/health", "/providers", "/search", "/fetch", "/batch", "/history", "/lyrics", "/story", "/story-package", "/stories", "/feedback", "/insights"}
+    expected = {
+        "/health", "/providers", "/search", "/fetch", "/batch", "/history",
+        "/lyrics", "/story", "/story-package", "/famous-story", "/resolve-song",
+        "/upload-audio", "/storyboard/{story_id}/{scene_index}.svg",
+        "/stories", "/feedback", "/insights",
+    }
     assert expected.issubset(paths)
 
 
@@ -169,8 +175,8 @@ def test_40_round_full_revalidation_and_feedback_adaptation(tmp_path: Path) -> N
         )
         failed = [c.to_dict() for c in report.checks if not c.passed]
         assert report.passed, f"Round {i + 1} (dur={dur}, emo={emo}, world={world}, lmode={lmode}) failed: {failed}"
-        assert report.passed_count == 20
-        assert report.total_checks == 20
+        assert report.passed_count == 22
+        assert report.total_checks == 22
         assert story.scenes[0].start_sec == 0.0
         assert abs(story.scenes[-1].end_sec - dur) <= 0.1
         if dur >= 35.0:

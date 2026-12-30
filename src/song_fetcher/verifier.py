@@ -194,6 +194,26 @@ def verify_story_package(
         lyr_detail = f"status={lyrics.status} synced_lines={len(lyrics.synced_lines)} attribution_ok={ok_attr}"
     add("lyrics_structure_valid", ok_lyr, lyr_detail)
 
+    # 21. voiceover_and_mix_valid
+    non_outro = [sc for sc in scenes if not sc.is_song_outro]
+    ok_vo_build = bool(non_outro) and all(sc.voiceover_volume_pct >= 80 and bool(sc.narration.strip()) for sc in non_outro)
+    ok_vo_outro = bool(outro_scenes) and all(sc.voiceover_volume_pct == 0 and sc.song_volume_pct >= 95 for sc in outro_scenes)
+    add(
+        "voiceover_and_mix_valid",
+        ok_vo_build and ok_vo_outro and len(story.voiceover_script.strip()) >= 40,
+        f"vo_build_ok={ok_vo_build} outro_vo_muted={ok_vo_outro}",
+    )
+
+    # 22. visual_style_and_storyboard_valid
+    style_marker = "vector" if story.visual_style in {"spider_vector", "comic_noir"} else "anime"
+    ok_style = bool(scenes) and all(style_marker in sc.anime_visual_prompt.lower() for sc in scenes)
+    ok_boards = bool(scenes) and all(sc.storyboard_url.startswith("/storyboard/") and sc.storyboard_url.endswith(".svg") for sc in scenes)
+    add(
+        "visual_style_and_storyboard_valid",
+        ok_style and ok_boards,
+        f"style={story.visual_style} marker_ok={ok_style} storyboards={len(scenes)}",
+    )
+
     passed_count = sum(1 for c in checks if c.passed)
     total = len(checks)
     return VerificationReport(

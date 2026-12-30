@@ -92,6 +92,41 @@ TWIST_TYPES = (
     "wrong_assumption",
 )
 
+VISUAL_STYLES: dict[str, str] = {
+    "spider_vector": (
+        "stylized Spider-Verse comic vector graphics illustration, bold clean vector ink outlines, "
+        "cel-shaded graphic color blocking, halftone Ben-Day dot shading, subtle chromatic RGB edge split, "
+        "dynamic dutch camera angles, kinetic diagonal speed lines, expressive geometric lighting, vertical 9:16"
+    ),
+    "anime_cinema": (
+        "cinematic Makoto Shinkai-inspired anime illustration, vertical 9:16, rain-glossy city streets, "
+        "warm tungsten interior light, shallow depth of field, delicate film grain"
+    ),
+    "slice_of_life_anime": (
+        "soft Kyoto Animation-style slice-of-life anime art, vertical 9:16, golden-hour window dust motes, "
+        "hand-painted clouds, cozy nostalgic palette"
+    ),
+    "comic_noir": (
+        "high-contrast graphic novel vector noir illustration, heavy black ink silhouettes, halftone shadow gradients, "
+        "selective neon crimson and electric cyan accents, vertical 9:16"
+    ),
+}
+
+
+def normalize_visual_style(raw: str | None) -> str:
+    val = (raw or "").strip().lower().replace("-", "_").replace(" ", "_")
+    if val in VISUAL_STYLES:
+        return val
+    if any(k in val for k in ("spider", "vector", "comic", "halftone", "brand_new")):
+        return "spider_vector"
+    if "noir" in val:
+        return "comic_noir"
+    if "slice" in val:
+        return "slice_of_life_anime"
+    if "anime" in val:
+        return "anime_cinema"
+    return "spider_vector"
+
 
 def normalize_emotion(raw: str | None) -> str:
     val = (raw or "").strip().lower()
@@ -203,7 +238,10 @@ class StoryScene:
     camera_motion: str
     audio_cue: str
     song_volume_pct: int
+    voiceover_volume_pct: int = 100
+    voiceover_delivery: str = "intimate measured narration"
     lyric_cue: str | None = None
+    storyboard_url: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -257,6 +295,8 @@ class StoryPlan:
     visual_hook: str
     plot_twist: str
     generator: str  # "builtin" | "gemini" | "openai_compatible"
+    visual_style: str
+    voiceover_script: str
     characters: list[CharacterProfile]
     scenes: list[StoryScene]
     song_sync_plan: SongSyncPlan
@@ -279,6 +319,8 @@ class StoryPlan:
             "visual_hook": self.visual_hook,
             "plot_twist": self.plot_twist,
             "generator": self.generator,
+            "visual_style": self.visual_style,
+            "voiceover_script": self.voiceover_script,
             "characters": [c.to_dict() for c in self.characters],
             "scenes": [s.to_dict() for s in self.scenes],
             "song_sync_plan": self.song_sync_plan.to_dict(),
@@ -502,14 +544,70 @@ _CAMERA_MOTIONS = (
 )
 
 
+def _pick_best_song_offset(
+    song_duration_sec: float | None,
+    video_duration_sec: float,
+    lyrics: LyricsResult,
+) -> tuple[float, str]:
+    """Pick the best start offset so synced lyrics peak right inside the final 15-20s outro."""
+    if not song_duration_sec or song_duration_sec <= video_duration_sec + 3.0:
+        return 0.0, "start_to_end_full_track"
+
+    max_offset = max(0.0, round(song_duration_sec - video_duration_sec, 2))
+    if lyrics.synced_lines and len(lyrics.synced_lines) >= 3:
+        # Slide window over real lyric timestamps to maximize density, weighted toward the ending chorus
+        best_off = max(0.0, round(lyrics.synced_lines[0].time_sec - 2.0, 2))
+        best_off = min(best_off, max_offset)
+        best_score = -1.0
+        for ln in lyrics.synced_lines:
+            cand = min(max_offset, max(0.0, ln.time_sec - 2.0))
+            in_win = [x for x in lyrics.synced_lines if cand <= x.time_sec <= cand + video_duration_sec]
+            outro_start = cand + video_duration_sec - 18.0
+            in_outro = [x for x in in_win if x.time_sec >= outro_start]
+            score = len(in_win) * 1.5 + len(in_outro) * 3.0
+            if score > best_score:
+                best_score = score
+                best_off = cand
+        return round(best_off, 2), "lyric_climax_window_align"
+
+    return max_offset, "tail_align_to_song_climax"
+
+
+def _voiceover_delivery_for(phase: str) -> str:
+    return {
+        "hook": "urgent hushed hook, sharp crisp pause after final word",
+        "setup": "warm intimate voiceover, natural breathing cadence",
+        "build": "slowly rising tension, slightly lower trembling tone",
+        "twist": "brief 0.4s dead-air breath before the reveal, stunned clarity",
+        "outro_song": "silent — voiceover fades to 0% so song hits FULL VOLUME",
+    }.get(phase, "natural emotional voiceover")
+
+
+def _format_voiceover_script(scenes: list[StoryScene]) -> str:
+    parts: list[str] = []
+    for sc in scenes:
+        if sc.is_song_outro:
+            parts.append(
+                f"[{sc.start_sec:.1f}s - {sc.end_sec:.1f}s | {sc.phase.upper()}] "
+                f"(NO VOICEOVER — SONG AT 100% FULL VOLUME)"
+            )
+        else:
+            parts.append(
+                f"[{sc.start_sec:.1f}s - {sc.end_sec:.1f}s | {sc.phase.upper()} | "
+                f"VO {sc.voiceover_volume_pct}% / Song {sc.song_volume_pct}% | {sc.voiceover_delivery}]\n"
+                f"{sc.narration}"
+            )
+    return "\n\n".join(parts)
+
+
 def _format_song_cue(volume: int, phase: str) -> str:
     if phase == "outro_song":
-        return f"Song FULL SWELL ({volume}%) — emotional payoff, zero voiceover clutter"
+        return f"Song FULL VOLUME ({volume}%) — VO 0%, emotional vector montage payoff"
     if phase == "twist":
         return f"Brief breath drop then swell ({volume}%) right on the reveal"
     if phase == "hook":
-        return f"Song enters softly under hook ({volume}%)"
-    return f"Song underscores softly ({volume}%) beneath narration"
+        return f"Song enters softly under voiceover hook ({volume}%)"
+    return f"Song ducked cleanly ({volume}%) beneath voiceover"
 
 
 def _build_builtin_story(
@@ -524,6 +622,9 @@ def _build_builtin_story(
     world_setting: str,
     hook_style: str,
     twist_type: str,
+    visual_style: str = "spider_vector",
+    song_genre: str = "",
+    is_famous_song: bool = False,
     custom_theme: str = "",
     avoid_fingerprints: set[str] | None = None,
     rng: random.Random | None = None,
@@ -531,6 +632,8 @@ def _build_builtin_story(
     chooser = rng or random
     emo = normalize_emotion(emotion)
     world = normalize_world(world_setting)
+    vstyle = normalize_visual_style(visual_style)
+    style_prompt = VISUAL_STYLES[vstyle]
     avoid = avoid_fingerprints or set()
 
     blueprints = _STORY_BLUEPRINTS.get(emo, _STORY_BLUEPRINTS["bittersweet"])
@@ -543,7 +646,9 @@ def _build_builtin_story(
     for attempt in range(12):
         bp = chooser.choice(blueprints)
         pair = chooser.choice(_CHARACTER_POOLS)
-        fp = hashlib.sha256(f"{emo}|{world}|{bp['title']}|{pair[0][0]}|{pair[1][0]}".encode()).hexdigest()[:16]
+        fp = hashlib.sha256(
+            f"{song_title}|{emo}|{world}|{vstyle}|{bp['title']}|{pair[0][0]}|{pair[1][0]}".encode()
+        ).hexdigest()[:16]
         if fp not in avoid or attempt == 11:
             chosen_bp = bp
             chosen_pair = pair
@@ -572,16 +677,9 @@ def _build_builtin_story(
     build_end = round(hook_end + build_total * 0.72, 2)
     twist_start = build_end
     twist_end = outro_start
-
     outro_mid = round(outro_start + outro_dur * 0.52, 2)
 
-    # Determine song start offset so the song's climax/ending aligns with the video ending
-    if song_duration_sec and song_duration_sec > total_dur + 3.0:
-        song_offset = round(song_duration_sec - total_dur, 2)
-        sync_strategy = "tail_align_to_song_climax"
-    else:
-        song_offset = 0.0
-        sync_strategy = "start_to_end_full_track"
+    song_offset, sync_strategy = _pick_best_song_offset(song_duration_sec, total_dur, lyrics)
 
     # Extract synced lyric cues aligned to each scene's song timestamp window
     def lyric_for(s_sec: float, e_sec: float) -> str | None:
@@ -597,6 +695,7 @@ def _build_builtin_story(
         ending_lyrics = lyrics.key_lines[-2:]
 
     prefix = _HOOK_PREFIX.get(hook_style, "")
+    story_title = chosen_bp["title"]
     hook_line = f"{prefix}{fill(chosen_bp['hook'])}".strip()
     visual_hook = fill(chosen_bp["visual_hook"])
     setup_text = fill(chosen_bp["setup"])
@@ -606,36 +705,80 @@ def _build_builtin_story(
     outro_2_text = fill(chosen_bp["outro_2"])
     loop_note = fill(chosen_bp["loop"])
 
+    # Song-Aware "Puzzle AI" mode: weave real song title, artist & lyric imagery directly into the story!
+    real_lines = [ln for ln in (lyrics.key_lines or []) if len(ln) >= 12]
+    if (is_famous_song or real_lines) and song_title:
+        def _pick_twist_line(lines: list[str]) -> str:
+            cues = ("changed", "come right back", "come back", "looked", "wait", "miss", "never", "secret", "still", "always", "goodbye", "remember")
+            for ln in lines:
+                if any(c in ln.lower() for c in cues):
+                    return ln
+            return lines[2] if len(lines) >= 3 else (lines[-1] if lines else "")
+
+        opening_img = real_lines[0] if len(real_lines) >= 1 else ""
+        mid_img = real_lines[1] if len(real_lines) >= 2 else (real_lines[0] if real_lines else "")
+        turn_img = _pick_twist_line(real_lines[1:] or real_lines) or (ending_lyrics[0] if ending_lyrics else "")
+        genre_vibe = f"{song_genre.lower()} " if song_genre else ""
+        story_title = f"When '{song_title}' Plays Again"
+        if opening_img:
+            hook_line = f'{prefix}The moment "{song_title}" starts playing, {name_a} remembers one line she never meant to lose: "{opening_img}."'.strip()
+        else:
+            hook_line = f'{prefix}Every time "{song_title}" by {song_artist} echoes after midnight, {name_a} stops cold.'.strip()
+        visual_hook = (
+            f"bold Spider-Verse split-panel graphic frame: {name_a} freezing mid-step as glowing halftone soundwaves "
+            f"from '{song_title}' fracture across {world_cfg['setting_detail']}"
+        )
+        setup_text = (
+            f"In a {genre_vibe}{world.replace('_', ' ')} evening beside {world_cfg['setting_detail']}, "
+            f"{name_a} and {name_b} lived inside a quiet moment that felt ordinary—{opening_img or 'sharing one table without checking the clock'}."
+        )
+        build_text = (
+            f"Then subtle distance crept in. {mid_img + ' — ' if mid_img else ''}"
+            f"{name_a} keeps returning to {world_cfg['motif']}, replaying how {name_b}'s eyes changed right before the night ended."
+        )
+        twist_text = (
+            f"Just before the final drop, {name_a} realizes what '{song_title}' was really trying to say: "
+            f"{name_b} never forgot that night—she had been waiting on the other side of the same memory"
+            f"{' (\"' + turn_img + '\")' if turn_img else ''}, hoping {name_a} would listen until the very end."
+        )
+        outro_1_text = (
+            f"Voiceover cuts to pure silence as '{song_title}' by {song_artist} erupts at 100% FULL VOLUME—{name_a} smiles through trembling eyes while bold vector light flares shatter the frame."
+        )
+        outro_2_text = (
+            f"A graphic silhouette of {name_b} turns back under drifting neon/halftone particles, locking eyes with {name_a} for one unforgettable final beat."
+        )
+
     if custom_theme.strip():
         setup_text = f"{setup_text} ({custom_theme.strip()})"
 
     lyric_echo = f' Lyric motif: "{ending_lyrics[0]}".' if ending_lyrics else ""
 
     raw_scenes = [
-        ("hook", 0.0, hook_end, False, 8, hook_line, hook_line[:90],
-         f"{world_cfg['style']}. {visual_hook}. Featuring {name_a} ({vis_a}).",
-         _CAMERA_MOTIONS[0], 28),
-        ("setup", hook_end, setup_end, False, 4, setup_text, f"{name_a} & {name_b} — {world.replace('_', ' ').title()}",
-         f"{world_cfg['style']}. Establishing shot of {world_cfg['setting_detail']}. {setup_text} Characters: {name_a} ({vis_a}), {name_b} ({vis_b}).",
-         _CAMERA_MOTIONS[1], 34),
-        ("build", setup_end, build_end, False, 7, build_text, build_text.split(".")[0][:85],
-         f"{world_cfg['style']}. Rising tension close-up. {build_text} Focus on {world_cfg['motif']}.",
-         _CAMERA_MOTIONS[2], 46),
-        ("twist", twist_start, twist_end, False, 9, twist_text, "Wait for it...",
-         f"{world_cfg['style']}. Dramatic reveal shot, lightning/light shift, wide stunned eyes. {twist_text}",
-         _CAMERA_MOTIONS[4], 68),
+        ("hook", 0.0, hook_end, False, 8, hook_line, hook_line[:86],
+         f"{style_prompt}. {visual_hook}. Featuring {name_a} ({vis_a}).",
+         _CAMERA_MOTIONS[0], 22, 100),
+        ("setup", hook_end, setup_end, False, 4, setup_text, f"{name_a} & {name_b} · {song_title}"[:70],
+         f"{style_prompt}. Establishing wide frame of {world_cfg['setting_detail']}. {setup_text} Characters: {name_a} ({vis_a}), {name_b} ({vis_b}).",
+         _CAMERA_MOTIONS[1], 26, 100),
+        ("build", setup_end, build_end, False, 7, build_text, build_text.split(".")[0][:82],
+         f"{style_prompt}. Rising tension geometric close-up with sharp halftone shadow blocks. {build_text} Focus on {world_cfg['motif']}.",
+         _CAMERA_MOTIONS[2], 34, 100),
+        ("twist", twist_start, twist_end, False, 9, twist_text, "WAIT FOR IT...",
+         f"{style_prompt}. Dramatic diagonal comic split-panel reveal, chromatic RGB flash, wide stunned eyes. {twist_text}",
+         _CAMERA_MOTIONS[4], 55, 100),
         ("outro_song", outro_start, outro_mid, True, 10, "",
          ending_lyrics[0] if ending_lyrics else f"♪ {song_title}",
-         f"{world_cfg['style']}. Peak emotional montage, zero dialogue, song fills the frame. {outro_1_text}{lyric_echo}",
-         _CAMERA_MOTIONS[3], 100),
+         f"{style_prompt}. Peak emotional vector montage, ZERO voiceover, song hits 100% FULL VOLUME. {outro_1_text}{lyric_echo}",
+         _CAMERA_MOTIONS[3], 100, 0),
         ("outro_song", outro_mid, total_dur, True, 10, "",
          ending_lyrics[-1] if len(ending_lyrics) >= 2 else (ending_lyrics[0] if ending_lyrics else f"{song_title} — {song_artist}"),
-         f"{world_cfg['style']}. Lingering final cinematic frame built for replay loop. {outro_2_text} {loop_note}",
-         _CAMERA_MOTIONS[5], 100),
+         f"{style_prompt}. Lingering poster-worthy final vector frame built for Instagram replay loop. {outro_2_text} {loop_note}",
+         _CAMERA_MOTIONS[5], 100, 0),
     ]
 
+    story_id = f"story_{uuid.uuid4().hex[:12]}"
     scenes: list[StoryScene] = []
-    for idx, (phase, s, e, is_outro, intensity, narr, ost, prompt, cam, vol) in enumerate(raw_scenes, start=1):
+    for idx, (phase, s, e, is_outro, intensity, narr, ost, prompt, cam, song_vol, vo_vol) in enumerate(raw_scenes, start=1):
         scenes.append(
             StoryScene(
                 scene_index=idx,
@@ -649,11 +792,16 @@ def _build_builtin_story(
                 on_screen_text=ost,
                 anime_visual_prompt=prompt,
                 camera_motion=cam,
-                audio_cue=_format_song_cue(vol, phase),
-                song_volume_pct=vol,
+                audio_cue=_format_song_cue(song_vol, phase),
+                song_volume_pct=song_vol,
+                voiceover_volume_pct=vo_vol,
+                voiceover_delivery=_voiceover_delivery_for(phase),
                 lyric_cue=lyric_for(s, e),
+                storyboard_url=f"/storyboard/{story_id}/{idx}.svg",
             )
         )
+
+    voiceover_script = _format_voiceover_script(scenes)
 
     sync_plan = SongSyncPlan(
         song_title=song_title,
@@ -664,8 +812,8 @@ def _build_builtin_story(
         outro_start_sec=outro_start,
         outro_end_sec=total_dur,
         outro_duration_sec=outro_dur,
-        intro_volume_pct=28,
-        build_volume_pct=46,
+        intro_volume_pct=22,
+        build_volume_pct=34,
         twist_drop_sec=twist_start,
         outro_volume_pct=100,
         sync_strategy=sync_strategy,
@@ -673,26 +821,26 @@ def _build_builtin_story(
     )
 
     hashtags = [
-        "#animestory",
-        "#animatedstory",
+        "#vectoranimation",
+        "#spiderversestyle",
         f"#{emo}",
         "#emotionalstory",
-        "#shortfilm",
-        "#reels",
         "#storytelling",
-        "#animeedits",
-        f"#{world.replace('_', '')}",
+        "#reels",
         "#plottwist",
+        "#musicstory",
+        f"#{re.sub(r'[^a-z0-9]', '', song_artist.lower())}" if song_artist and song_artist != "Unknown Artist" else "#shortfilm",
+        "#viralreels",
     ]
     packaging = InstagramPackaging(
         caption=(
             f"{hook_line}\n\n"
-            f"Wait for the final {int(round(outro_dur))} seconds when the song hits.\n"
+            f"Wait for the last {int(round(outro_dur))} seconds when \"{song_title}\" drops at full volume.\n"
             f"Song: \"{song_title}\" — {song_artist}"
         ),
-        pinned_comment=f"Be honest — did the twist hit you before the song dropped? Which emotion should I animate next?",
+        pinned_comment=f"Did the twist hit you right before \"{song_title}\" kicked in full volume? Drop the next song I should turn into a story.",
         hashtags=hashtags,
-        cover_frame_prompt=f"{world_cfg['style']}. Dramatic poster thumbnail capturing: {visual_hook}. Bold negative space at top for title '{chosen_bp['title']}'.",
+        cover_frame_prompt=f"{style_prompt}. Poster thumbnail capturing: {visual_hook}. Bold negative space at top for title '{story_title}'.",
         loop_note=loop_note,
     )
 
@@ -701,27 +849,30 @@ def _build_builtin_story(
         for sc in scenes
     ]
     engagement_analysis = {
-        "target_audience": "Instagram Reels anime & emotional short-story viewers",
+        "target_audience": "Instagram Reels stylized vector / Spider-Verse & emotional story viewers",
+        "visual_style": vstyle,
         "hook_window_sec": hook_end,
         "outro_song_window_sec": outro_dur,
         "twist_position_pct": round((twist_start / total_dur) * 100, 1),
         "lyrics_used": lyrics.status in {"found_synced", "found_plain"},
         "lyrics_status": lyrics.status,
+        "is_famous_song": is_famous_song,
         "themes": lyrics.themes,
+        "voiceover_words": len(" ".join(sc.narration for sc in scenes if sc.narration).split()),
         "retention_drivers": [
-            "Pattern-interrupt emotional hook inside the first 3 seconds",
-            "Grounded everyday/fantasy details for instant viewer empathy",
-            "Clear twist reveal placed immediately before the song swells",
-            f"Dedicated {outro_dur:.0f}s pure-song anime montage for saves & replays",
-            "Loop-ready final visual matching opening frame",
+            "Pattern-interrupt hook with voiceover inside first 3 seconds",
+            f"Stylized {vstyle.replace('_', ' ')} frames built for high scroll-stop contrast",
+            "Song-aware imagery & lyric callbacks woven directly into the plot",
+            "Clear twist reveal placed immediately before VO cuts out",
+            f"Dedicated {outro_dur:.0f}s pure-song FULL VOLUME montage for saves & replays",
         ],
     }
 
     return StoryPlan(
-        story_id=f"story_{uuid.uuid4().hex[:12]}",
+        story_id=story_id,
         fingerprint=fingerprint,
-        title=chosen_bp["title"],
-        logline=f"In a {world.replace('_', ' ')} world shaped by {emo}, {name_a} discovers a truth about {name_b} just as the music swells for the final {outro_dur:.0f} seconds.",
+        title=story_title,
+        logline=f"Built around \"{song_title}\" by {song_artist} ({emo}, {vstyle.replace('_', ' ')}): {name_a}'s quiet memory turns into a twist just before the final {outro_dur:.0f}s full-volume drop.",
         emotion=emo,
         world_setting=world,
         hook_style=hook_style,
@@ -731,6 +882,8 @@ def _build_builtin_story(
         visual_hook=visual_hook,
         plot_twist=twist_text,
         generator="builtin",
+        visual_style=vstyle,
+        voiceover_script=voiceover_script,
         characters=characters,
         scenes=scenes,
         song_sync_plan=sync_plan,
@@ -887,9 +1040,14 @@ def _try_llm_story(
             sync_strategy="tail_align_to_song_climax" if song_offset > 0 else "start_to_end_full_track",
             ending_lyrics=lyrics.key_lines[-2:],
         )
-        fp = hashlib.sha256(f"{emotion}|{world_setting}|{data['title']}".encode()).hexdigest()[:16]
+        fp = hashlib.sha256(f"{song_title}|{emotion}|{world_setting}|{data['title']}".encode()).hexdigest()[:16]
+        sid = f"story_{uuid.uuid4().hex[:12]}"
+        for sc in scenes:
+            sc.voiceover_volume_pct = 0 if sc.is_song_outro else 100
+            sc.voiceover_delivery = _voiceover_delivery_for(sc.phase)
+            sc.storyboard_url = f"/storyboard/{sid}/{sc.scene_index}.svg"
         return StoryPlan(
-            story_id=f"story_{uuid.uuid4().hex[:12]}",
+            story_id=sid,
             fingerprint=fp,
             title=str(data["title"]),
             logline=str(data["logline"]),
@@ -902,6 +1060,8 @@ def _try_llm_story(
             visual_hook=str(data["visual_hook"]),
             plot_twist=str(data["plot_twist"]),
             generator=generator_name,
+            visual_style="spider_vector",
+            voiceover_script=_format_voiceover_script(scenes),
             characters=chars,
             scenes=scenes,
             song_sync_plan=sync_plan,
@@ -926,17 +1086,21 @@ def generate_story(
     world_setting: str | None = None,
     hook_style: str | None = None,
     twist_type: str | None = None,
+    visual_style: str = "spider_vector",
+    song_genre: str = "",
+    is_famous_song: bool = False,
     custom_theme: str = "",
     audience_hint: dict[str, Any] | None = None,
     avoid_fingerprints: set[str] | None = None,
     rng: random.Random | None = None,
 ) -> StoryPlan:
-    """Generate a timed emotional anime/Instagram story synchronized to a song & lyrics."""
+    """Generate a timed emotional vector/anime story synchronized to a song & lyrics."""
     chooser = rng or random
     emo = normalize_emotion(emotion or lyrics.detected_emotion)
     world = normalize_world(world_setting or chooser.choice(WORLD_SETTINGS))
     hook = hook_style if hook_style in HOOK_STYLES else chooser.choice(HOOK_STYLES)
     twist = twist_type if twist_type in TWIST_TYPES else chooser.choice(TWIST_TYPES)
+    vstyle = normalize_visual_style(visual_style)
 
     llm_plan = _try_llm_story(
         settings=settings,
@@ -967,6 +1131,9 @@ def generate_story(
         world_setting=world,
         hook_style=hook,
         twist_type=twist,
+        visual_style=vstyle,
+        song_genre=song_genre,
+        is_famous_song=is_famous_song,
         custom_theme=custom_theme,
         avoid_fingerprints=avoid_fingerprints,
         rng=chooser,

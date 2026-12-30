@@ -278,6 +278,41 @@ def _cmd_story(args: argparse.Namespace, agent: StoryAgent) -> int:
     return 0
 
 
+def _cmd_famous(args: argparse.Namespace, agent: StoryAgent) -> int:
+    pkg = agent.create_famous_song_story(
+        args.song,
+        artist=args.artist or "",
+        video_duration_sec=args.duration,
+        outro_sec=args.outro,
+        emotion=args.emotion,
+        world_setting=args.world,
+        hook_style=args.hook_style,
+        twist_type=args.twist_type,
+        visual_style=args.style,
+        custom_theme=args.theme or "",
+    )
+    if args.json:
+        _print_json(pkg)
+        return 0
+    fs = pkg["famous_song"]
+    st = pkg["story"]
+    ver = pkg["verification"]
+    sync = st["song_sync_plan"]
+    print(f"[FAMOUS SONG -> {st['visual_style'].upper()}] {st['title']}")
+    print(f"  Resolved:     {fs['title']} — {fs['artist']} ({fs.get('genre') or 'n/a'}, {fs.get('release_year') or 'n/a'}, {fs.get('duration_sec') or '?'}s)")
+    if fs.get("preview_url"):
+        print(f"  30s Preview:  {fs['preview_url']}")
+    if fs.get("official_url"):
+        print(f"  Official URL: {fs['official_url']}")
+    print(f"  Lyrics:       {pkg['lyrics']['status']} ({pkg['lyrics']['source']}, {len(pkg['lyrics']['synced_lines'])} synced lines)")
+    print(f"  Hook (0-3s):  {st['hook_line']}")
+    print(f"  Plot twist:   {st['plot_twist']}")
+    print(f"  Song outro:   {sync['outro_start_sec']}s -> {sync['outro_end_sec']}s ({sync['outro_duration_sec']}s at 100% vol, VO 0%)")
+    print(f"  Verification: {ver['passed_count']}/{ver['total_checks']} passed ({ver['score_pct']}%)")
+    print(f"  Sound-alikes: {', '.join(pkg['legal_soundalike_queries'])}")
+    return 0
+
+
 def _cmd_insights(args: argparse.Namespace, agent: StoryAgent) -> int:
     _print_json(agent.get_insights())
     return 0
@@ -395,6 +430,20 @@ def build_parser() -> argparse.ArgumentParser:
     p_story.add_argument("--no-download", action="store_true", help="Generate story + lyrics only without downloading audio")
     p_story.add_argument("--json", action="store_true")
 
+    # famous
+    p_fam = sub.add_parser("famous", help="Resolve ANY famous song (e.g. 'K. by Cigarettes After Sex') + build vector story + voiceover")
+    p_fam.add_argument("song", help="e.g. 'K. by Cigarettes After Sex'")
+    p_fam.add_argument("--artist", default="")
+    p_fam.add_argument("-d", "--duration", type=float, default=60.0)
+    p_fam.add_argument("--outro", type=float, default=None)
+    p_fam.add_argument("-e", "--emotion", default=None)
+    p_fam.add_argument("-w", "--world", default=None)
+    p_fam.add_argument("--style", default="spider_vector", help="spider_vector, anime_cinema, slice_of_life_anime, comic_noir")
+    p_fam.add_argument("--hook-style", default=None)
+    p_fam.add_argument("--twist-type", default=None)
+    p_fam.add_argument("--theme", default="")
+    p_fam.add_argument("--json", action="store_true")
+
     # insights
     sub.add_parser("insights", help="Show learned audience insights from feedback memory")
 
@@ -436,6 +485,8 @@ def main(argv: list[str] | None = None) -> int:
         return _cmd_lyrics(args, agent)
     if args.command == "story":
         return _cmd_story(args, agent)
+    if args.command == "famous":
+        return _cmd_famous(args, agent)
     if args.command == "insights":
         return _cmd_insights(args, agent)
     if args.command == "feedback":

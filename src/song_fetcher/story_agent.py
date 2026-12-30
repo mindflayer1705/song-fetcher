@@ -7,9 +7,13 @@ from typing import Any
 
 from .agent_memory import AgentMemory
 from .config import Settings
+from .downloader import sha256_file, slugify
+from .famous_songs import find_legal_soundalike_queries, parse_song_input, resolve_famous_song
 from .lyrics import LyricsResult, fetch_lyrics
 from .models import SongResult
+from .quality import inspect_audio_file, is_lossless_format, normalize_format, transcode_to_max_lossy
 from .service import SongFetcher, SongFetchError
+from .storyboard import render_scene_svg
 from .story_engine import (
     CORE_EMOTIONS,
     HOOK_STYLES,
@@ -18,6 +22,7 @@ from .story_engine import (
     StoryPlan,
     generate_story,
     normalize_emotion,
+    normalize_visual_style,
     normalize_world,
     plan_song_queries,
 )
@@ -98,6 +103,9 @@ class StoryAgent:
         world_setting: str | None = None,
         hook_style: str | None = None,
         twist_type: str | None = None,
+        visual_style: str = "spider_vector",
+        song_genre: str = "",
+        is_famous_song: bool = False,
         custom_theme: str = "",
         query: str = "",
         max_verify_attempts: int = 3,
@@ -141,6 +149,9 @@ class StoryAgent:
                 world_setting=world,
                 hook_style=hook,
                 twist_type=twist,
+                visual_style=visual_style,
+                song_genre=song_genre,
+                is_famous_song=is_famous_song,
                 custom_theme=custom_theme,
                 audience_hint=insights.get("recommendation"),
                 avoid_fingerprints=avoid,
@@ -311,6 +322,193 @@ class StoryAgent:
         }
         story_path.write_text(json.dumps(package, indent=2, ensure_ascii=False), encoding="utf-8")
         return package
+
+    def create_famous_song_story(
+        self,
+        song_input: str,
+        *,
+        artist: str = "",
+        video_duration_sec: float = 60.0,
+        outro_sec: float | None = None,
+        emotion: str | None = None,
+        world_setting: str | None = None,
+        hook_style: str | None = None,
+        twist_type: str | None = None,
+        visual_style: str = "spider_vector",
+        custom_theme: str = "",
+        seed: int | None = None,
+    ) -> dict[str, Any]:
+        """Resolve ANY famous song (e.g. 'K. by Cigarettes After Sex'), fetch its real lyrics,
+        and build a verified song-aware Spider-Verse vector story with voiceover + 15-20s full-volume outro.
+
+        NOTE: Does NOT rip copyrighted full audio. Returns official metadata, album art,
+        the legal 30s official preview URL (if available), legal sound-alike free-music queries,
+        and supports BYOA (uploading your own licensed MP3/M4A copy via /upload-audio).
+        """
+        parsed_title, parsed_artist = parse_song_input(song_input, artist_hint=artist)
+        info = resolve_famous_song(
+            song_input,
+            artist=artist,
+            timeout_sec=min(12.0, self.settings.request_timeout_sec),
+            user_agent=self.settings.user_agent,
+        )
+        title = info.title if info else parsed_title
+        art_name = info.artist if info else parsed_artist
+        dur_sec = info.duration_sec if info else None
+        genre = info.genre if info else ""
+
+        tags = [g for g in (genre, info.album if info else "") if g]
+        lyrics = self.get_lyrics(
+            title,
+            art_name,
+            duration_sec=dur_sec,
+            tags=tags,
+            query=f"{title} {art_name}".strip(),
+            fallback_emotion=normalize_emotion(emotion) if emotion else "bittersweet",
+        )
+        vstyle = normalize_visual_style(visual_style)
+        story, lyr, report = self.create_story_for_song(
+            song_title=title,
+            song_artist=art_name,
+            song_duration_sec=dur_sec,
+            song_tags=tags,
+            lyrics=lyrics,
+            video_duration_sec=video_duration_sec,
+            outro_sec=outro_sec,
+            emotion=emotion,
+            world_setting=world_setting,
+            hook_style=hook_style,
+            twist_type=twist_type,
+            visual_style=vstyle,
+            song_genre=genre,
+            is_famous_song=True,
+            custom_theme=custom_theme,
+            seed=seed,
+        )
+        soundalikes = (
+            find_legal_soundalike_queries(info, story.emotion)
+            if info
+            else plan_song_queries(story.emotion, story.world_setting)
+        )
+        package = {
+            "mode": "famous_song_to_story",
+            "audio_status": "official_preview_30s_and_byoa",
+            "famous_song": info.to_dict() if info else {
+                "title": title,
+                "artist": art_name,
+                "album": "",
+                "genre": "",
+                "release_year": "",
+                "duration_sec": None,
+                "artwork_url": "",
+                "preview_url": "",
+                "official_url": "",
+                "source": "parsed_only",
+                "is_copyrighted_commercial": True,
+                "audio_note": (
+                    "Catalog lookup missed, so story was built from your song/artist input + lyrics lookup. "
+                    "Upload your own licensed MP3/M4A copy or attach the track inside Instagram Reels."
+                ),
+            },
+            "legal_soundalike_queries": soundalikes,
+            "lyrics": lyr.to_dict(),
+            "story": story.to_dict(),
+            "verification": report.to_dict(),
+            "storyboard_frames": [sc.storyboard_url for sc in story.scenes],
+            "audience_insights": self.memory.get_insights(),
+        }
+        # Persist full package including famous_song metadata
+        self.memory.save_story(
+            story_id=story.story_id,
+            fingerprint=story.fingerprint,
+            title=story.title,
+            emotion=story.emotion,
+            world_setting=story.world_setting,
+            hook_style=story.hook_style,
+            twist_type=story.twist_type,
+            duration_sec=story.duration_sec,
+            song_id=f"famous:{art_name}:{title}",
+            verification_score=report.score_pct,
+            payload=package,
+        )
+        return package
+
+    def render_storyboard_svg(self, story_id: str, scene_index: int) -> str:
+        payload = self.memory.get_story_payload(story_id)
+        if not payload:
+            raise KeyError(f"Unknown story_id: {story_id}")
+        story = payload.get("story") or {}
+        scenes = story.get("scenes") or []
+        match = next((s for s in scenes if int(s.get("scene_index", -1)) == int(scene_index)), None)
+        if not match:
+            raise KeyError(f"Scene {scene_index} not found in story {story_id}")
+        return render_scene_svg(
+            scene=match,
+            story_title=str(story.get("title") or "Story Preview"),
+            emotion=str(story.get("emotion") or "bittersweet"),
+            visual_style=str(story.get("visual_style") or "spider_vector"),
+        )
+
+    def process_uploaded_audio(
+        self,
+        raw_bytes: bytes,
+        original_filename: str,
+        *,
+        target_format: str | None = None,
+        max_bitrate_kbps: int | None = None,
+        story_id: str | None = None,
+    ) -> dict[str, Any]:
+        """Accept a user's own licensed audio file (BYOA), ensure max-lossy output (never FLAC/WAV),
+        save into `output_dir`, and return measured specs + preview URL.
+        """
+        import shutil
+        import tempfile
+
+        if not raw_bytes or len(raw_bytes) < 1024:
+            raise ValueError("Uploaded audio file is empty or too small.")
+        max_bytes = self.settings.max_download_mb * 1024 * 1024
+        if len(raw_bytes) > max_bytes:
+            raise ValueError(f"Uploaded file exceeds max size ({self.settings.max_download_mb} MB).")
+
+        src_ext = normalize_format(original_filename)
+        if src_ext == "ldac":
+            raise ValueError("LDAC format is not supported.")
+        out_fmt = normalize_format(target_format or self.settings.target_format)
+        if out_fmt not in {"mp3", "m4a", "opus", "ogg"}:
+            out_fmt = "mp3"
+        br = max(96, min(320, int(max_bitrate_kbps or self.settings.max_lossy_bitrate_kbps)))
+
+        self.settings.output_dir.mkdir(parents=True, exist_ok=True)
+        stem = slugify(Path(original_filename).stem, max_len=56)
+        with tempfile.TemporaryDirectory(prefix="byoa_") as tmp_str:
+            tmp_dir = Path(tmp_str)
+            src_path = tmp_dir / f"upload.{src_ext or 'bin'}"
+            src_path.write_bytes(raw_bytes)
+            transcoded_from: str | None = None
+            if is_lossless_format(src_ext) or src_ext != out_fmt:
+                dst_tmp = tmp_dir / f"out.{out_fmt}"
+                transcode_to_max_lossy(src_path, dst_tmp, target_format=out_fmt, bitrate_kbps=br)
+                transcoded_from = src_ext
+                final_tmp = dst_tmp
+            else:
+                final_tmp = src_path
+
+            dst_name = f"byoa_{stem}.{out_fmt}" if not story_id else f"{slugify(story_id, 24)}_{stem}.{out_fmt}"
+            dst_path = self.settings.output_dir / dst_name
+            shutil.copy2(final_tmp, dst_path)
+
+        specs = inspect_audio_file(dst_path, transcoded_from=transcoded_from)
+        if specs.is_lossless:
+            dst_path.unlink(missing_ok=True)
+            raise ValueError("Failed to convert uploaded audio to a lossy format.")
+        return {
+            "audio_status": "uploaded_byoa",
+            "file_path": str(dst_path),
+            "filename": dst_path.name,
+            "download_endpoint": f"/files/{dst_path.name}",
+            "sha256": sha256_file(dst_path),
+            "specs": specs.to_dict(),
+        }
 
     def record_feedback(self, **kwargs: Any) -> dict[str, Any]:
         return self.memory.record_feedback(**kwargs)
