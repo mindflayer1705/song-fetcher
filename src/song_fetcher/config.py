@@ -6,6 +6,8 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+_PROJECT_ROOT = Path(__file__).resolve().parents[2]
+load_dotenv(_PROJECT_ROOT / ".env")
 load_dotenv()
 
 SUPPORTED_TARGET_FORMATS = ("mp3", "m4a", "opus", "ogg")
