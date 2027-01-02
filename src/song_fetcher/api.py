@@ -7,6 +7,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from pydantic import BaseModel, Field
 
+from .afterglow_connector import AfterglowConnector
 from .config import Settings
 from .famous_songs import search_famous_songs
 from .quality import get_ffmpeg_binary
@@ -77,6 +78,25 @@ class ResolveSongRequest(BaseModel):
     artist: str = Field(default="")
 
 
+class AfterglowConfigRequest(BaseModel):
+    url: str | None = Field(default=None)
+    api_key: str | None = Field(default=None)
+    auth_mode: Literal["bearer", "x-api-key", "both"] | None = Field(default=None)
+
+
+class AfterglowSendRequest(BaseModel):
+    story_id: str | None = Field(default=None, description="Existing story_id to send; omit to generate one from `song`")
+    song: str | None = Field(default=None, description="Optional song to generate & send immediately")
+    duration_sec: float = Field(default=60.0, ge=10.0, le=300.0)
+    outro_sec: float | None = Field(default=None, ge=5.0, le=25.0)
+    visual_style: str = Field(default="spider_vector")
+
+
+class AfterglowBridgeRequest(BaseModel):
+    action: Literal["start", "stop"]
+    interval_sec: float = Field(default=10.0, ge=2.0, le=120.0)
+
+
 class StoryPackageRequest(BaseModel):
     query: str | None = Field(default=None, description="Song query (Song->Story mode). Omit for Emotion->Song->Story mode.")
     duration_sec: float = Field(default=60.0, ge=10.0, le=300.0)
@@ -111,6 +131,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     cfg = settings or Settings.from_env()
     fetcher = SongFetcher(cfg)
     story_agent = StoryAgent(cfg, fetcher=fetcher)
+    afterglow = AfterglowConnector(cfg, story_agent=story_agent)
 
     app = FastAPI(
         title="Song Fetcher & Instagram Story Agent API",
@@ -123,6 +144,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.fetcher = fetcher
     app.state.story_agent = story_agent
+    app.state.afterglow = afterglow
     app.state.settings = cfg
 
     dashboard_path = Path(__file__).parent / "dashboard.html"
@@ -402,6 +424,57 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/insights")
     def insights() -> dict:
         return story_agent.get_insights()
+
+    @app.get("/afterglow/status")
+    def afterglow_status() -> dict:
+        return afterglow.status()
+
+    @app.post("/afterglow/config")
+    def afterglow_config(req: AfterglowConfigRequest) -> dict:
+        try:
+            return afterglow.configure(url=req.url, api_key=req.api_key, auth_mode=req.auth_mode)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.post("/afterglow/checkin")
+    def afterglow_checkin() -> dict:
+        return afterglow.checkin()
+
+    @app.post("/afterglow/send-story")
+    def afterglow_send_story(req: AfterglowSendRequest) -> dict:
+        package = None
+        if req.story_id:
+            package = story_agent.memory.get_story_payload(req.story_id)
+            if package is None:
+                raise HTTPException(status_code=404, detail=f"Unknown story_id: {req.story_id}")
+        elif req.song:
+            package = story_agent.create_famous_song_story(
+                req.song,
+                video_duration_sec=req.duration_sec,
+                outro_sec=req.outro_sec,
+                visual_style=req.visual_style,
+            )
+        else:
+            recent = story_agent.list_stories(limit=1)
+            if not recent:
+                raise HTTPException(status_code=400, detail="Provide story_id or song (no generated stories yet).")
+            package = story_agent.memory.get_story_payload(recent[0]["story_id"])
+            if package is None:
+                raise HTTPException(status_code=404, detail="Latest story payload not found.")
+        try:
+            return afterglow.send_story(package)
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Failed to send story to Afterglow: {exc}") from exc
+
+    @app.post("/afterglow/bridge")
+    def afterglow_bridge(req: AfterglowBridgeRequest) -> dict:
+        if req.action == "start":
+            return afterglow.start_bridge(interval_sec=req.interval_sec)
+        return afterglow.stop_bridge()
+
+    @app.post("/afterglow/disconnect")
+    def afterglow_disconnect() -> dict:
+        return afterglow.disconnect()
 
     @app.get("/files/{file_path:path}")
     def get_file(file_path: str) -> FileResponse:

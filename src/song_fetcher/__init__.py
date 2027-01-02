@@ -1,5 +1,6 @@
 """Song Fetcher: Free recordings (max lossy quality), lyrics, and emotional Instagram anime story agent."""
 
+from .afterglow_connector import AfterglowConnector, format_story_for_afterglow, write_story_for_afterglow
 from .config import Settings
 from .famous_songs import FamousSongInfo, parse_song_input, resolve_famous_song, search_famous_songs
 from .lyrics import LyricsLine, LyricsResult, fetch_lyrics
@@ -23,6 +24,7 @@ def search_songs(query: str, **kwargs) -> tuple[list[TrackCandidate], dict[str, 
 
 
 __all__ = [
+    "AfterglowConnector",
     "AudioSpecs",
     "AudioVariant",
     "FamousSongInfo",
@@ -41,10 +43,12 @@ __all__ = [
     "analyze_song_query",
     "fetch_lyrics",
     "fetch_song",
+    "format_story_for_afterglow",
     "parse_song_input",
     "render_scene_svg",
     "resolve_famous_song",
     "search_famous_songs",
     "search_songs",
     "verify_story_package",
+    "write_story_for_afterglow",
 ]

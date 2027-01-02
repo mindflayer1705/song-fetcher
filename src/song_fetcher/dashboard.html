@@ -328,6 +328,44 @@
 
     <!-- TAB 4: CONNECT PROJECT -->
     <section id="tab-connect" class="tab-pane">
+      <div class="card" style="border-color:rgba(244,114,182,0.45);">
+        <div class="scene-head">
+          <div>
+            <h2 style="margin:0">Connect to Afterglow (Local Connection)</h2>
+            <p class="muted" style="margin:4px 0 0">Paste the address and private key from your Afterglow panel. Keys stay strictly in local memory and are never committed or displayed back.</p>
+          </div>
+          <span class="pill warn" id="agBadge">● Waiting for project</span>
+        </div>
+        <div class="grid-3">
+          <div>
+            <label for="agUrl">Afterglow Story URL</label>
+            <input id="agUrl" value="http://127.0.0.1:8091/v1/story" />
+          </div>
+          <div>
+            <label for="agKey">Private Key (from Afterglow "Copy key")</label>
+            <input id="agKey" type="password" placeholder="Paste your private key here…" autocomplete="off" />
+          </div>
+          <div>
+            <label for="agAuthMode">Auth Header Mode</label>
+            <select id="agAuthMode">
+              <option value="bearer">Authorization: Bearer &lt;key&gt;</option>
+              <option value="x-api-key">X-API-Key: &lt;key&gt;</option>
+              <option value="both">Send Both Headers</option>
+            </select>
+          </div>
+        </div>
+        <div class="row-actions">
+          <button class="btn primary sm" id="btnAgConnect">Save &amp; Check In</button>
+          <button class="btn sm" id="btnAgBridge">Start Auto-Bridge</button>
+          <button class="btn sm" id="btnAgSend">Send Latest Story to Afterglow</button>
+          <button class="btn sm" id="btnAgDisconnect">Disconnect</button>
+          <span class="muted" id="agStatus">Not connected yet.</span>
+        </div>
+        <h3>Drop-in Writer for Afterglow's <span class="mono">project_client.py</span></h3>
+        <pre id="codeAfterglowDropin"></pre>
+        <button class="btn sm" data-copy-target="codeAfterglowDropin">Copy project_client.py Snippet</button>
+      </div>
+
       <div class="card">
         <h2>Connect Your AI Video Project</h2>
         <p class="muted">
@@ -394,6 +432,7 @@
         btn.classList.add("active");
         $("tab-" + btn.dataset.tab).classList.add("active");
         if (btn.dataset.tab === "insights") loadInsights();
+        if (btn.dataset.tab === "connect") loadAfterglowStatus();
       });
     });
     document.querySelectorAll("[data-copy-target]").forEach((b) => {
@@ -438,7 +477,82 @@ pkg = requests.post("${BASE}/story-package", json={
 }, timeout=120).json()`;
 
       $("codeCli").textContent = `song-fetcher famous "K. by Cigarettes After Sex" --style spider_vector -d 60 --outro 18 --json`;
+
+      $("codeAfterglowDropin").textContent = `import requests
+
+# Inside Afterglow's project_client.py writer function:
+def write_story(job: dict) -> dict:
+    # Calls Song Fetcher's NLP song resolver + lyrics + Spider-Verse vector writer + 22/22 verifier
+    resp = requests.post("${BASE}/famous-story", json={
+        "song": job.get("song") or job.get("query") or "K. by Cigarettes After Sex",
+        "artist": job.get("artist", ""),
+        "emotion": job.get("emotion"),
+        "world_setting": job.get("world_setting", "everyday"),
+        "visual_style": job.get("visual_style", "spider_vector"),
+        "duration_sec": job.get("duration_sec", 60),
+        "outro_sec": job.get("outro_sec", 18),
+    }, timeout=60)
+    resp.raise_for_status()
+    return resp.json()`;
     }
+
+    async function loadAfterglowStatus() {
+      try {
+        const s = await fetch("/afterglow/status").then((r) => r.json());
+        $("agUrl").value = s.url || "http://127.0.0.1:8091/v1/story";
+        $("agAuthMode").value = s.auth_mode || "bearer";
+        const badge = $("agBadge");
+        badge.className = "pill " + (s.connected ? "ok" : "warn");
+        badge.textContent = s.connected ? "● Connected to Afterglow" : "● Waiting for project";
+        $("btnAgBridge").textContent = s.bridge_running ? "Stop Auto-Bridge" : "Start Auto-Bridge";
+        $("btnAgBridge").dataset.running = s.bridge_running ? "1" : "0";
+        $("agStatus").textContent = s.last_message + (s.has_api_key ? ` (key: ${s.masked_key})` : "");
+      } catch {}
+    }
+
+    $("btnAgConnect").addEventListener("click", async () => {
+      $("agStatus").textContent = "Checking in with Afterglow…";
+      const cfgBody = { url: $("agUrl").value.trim(), auth_mode: $("agAuthMode").value };
+      const k = $("agKey").value.trim();
+      if (k) cfgBody.api_key = k;
+      const cfgRes = await fetch("/afterglow/config", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cfgBody) });
+      if (!cfgRes.ok) {
+        const err = await cfgRes.json();
+        $("agStatus").textContent = "Error: " + (err.detail || "Invalid config");
+        return;
+      }
+      $("agKey").value = "";
+      const res = await fetch("/afterglow/checkin", { method: "POST" }).then((r) => r.json());
+      $("agStatus").textContent = res.message;
+      loadAfterglowStatus();
+    });
+
+    $("btnAgBridge").addEventListener("click", async () => {
+      const running = $("btnAgBridge").dataset.running === "1";
+      await fetch("/afterglow/bridge", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: running ? "stop" : "start", interval_sec: 10 }),
+      });
+      loadAfterglowStatus();
+    });
+
+    $("btnAgSend").addEventListener("click", async () => {
+      $("agStatus").textContent = "Sending story to Afterglow…";
+      const payload = lastPackage && lastPackage.story
+        ? { story_id: lastPackage.story.story_id }
+        : { song: $("stQuery").value.trim() || "K. by Cigarettes After Sex" };
+      const res = await fetch("/afterglow/send-story", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      const data = await res.json();
+      $("agStatus").textContent = res.ok ? `Sent! HTTP ${data.status_code}` : "Error: " + (data.detail || "send failed");
+      loadAfterglowStatus();
+    });
+
+    $("btnAgDisconnect").addEventListener("click", async () => {
+      await fetch("/afterglow/disconnect", { method: "POST" });
+      $("agKey").value = "";
+      loadAfterglowStatus();
+    });
 
     async function loadHealth() {
       try {

@@ -39,6 +39,9 @@ class Settings:
     openai_api_key: str | None = None
     story_llm_base_url: str | None = None
     story_llm_model: str | None = None
+    afterglow_url: str = "http://127.0.0.1:8091/v1/story"
+    afterglow_api_key: str | None = None
+    afterglow_auth_mode: str = "bearer"
     host: str = "127.0.0.1"
     port: int = 8765
 
@@ -69,6 +72,9 @@ class Settings:
             openai_api_key=os.getenv("OPENAI_API_KEY") or None,
             story_llm_base_url=os.getenv("STORY_LLM_BASE_URL") or os.getenv("OLLAMA_BASE_URL") or None,
             story_llm_model=os.getenv("STORY_LLM_MODEL") or None,
+            afterglow_url=os.getenv("AFTERGLOW_URL", "http://127.0.0.1:8091/v1/story"),
+            afterglow_api_key=os.getenv("AFTERGLOW_API_KEY") or None,
+            afterglow_auth_mode=os.getenv("AFTERGLOW_AUTH_MODE", "bearer"),
             host=os.getenv("SONG_FETCHER_HOST", "127.0.0.1"),
             port=int(os.getenv("SONG_FETCHER_PORT", "8765")),
         )
