@@ -8,7 +8,7 @@ from typing import Any
 from .agent_memory import AgentMemory
 from .config import Settings
 from .downloader import sha256_file, slugify
-from .famous_songs import find_legal_soundalike_queries, parse_song_input, resolve_famous_song
+from .famous_songs import find_legal_soundalike_queries, parse_song_input, resolve_famous_song, search_famous_songs
 from .lyrics import LyricsResult, fetch_lyrics
 from .models import SongResult
 from .quality import inspect_audio_file, is_lossless_format, normalize_format, transcode_to_max_lossy
@@ -346,16 +346,22 @@ class StoryAgent:
         and supports BYOA (uploading your own licensed MP3/M4A copy via /upload-audio).
         """
         parsed_title, parsed_artist = parse_song_input(song_input, artist_hint=artist)
-        info = resolve_famous_song(
+        matches, nlp = search_famous_songs(
             song_input,
             artist=artist,
+            limit=5,
             timeout_sec=min(12.0, self.settings.request_timeout_sec),
             user_agent=self.settings.user_agent,
         )
-        title = info.title if info else parsed_title
-        art_name = info.artist if info else parsed_artist
+        info = matches[0][0] if matches else None
+        match_score = matches[0][1] if matches else 0.0
+        match_reason = matches[0][2] if matches else "no catalog match"
+        title = info.title if info else (nlp.title_hint or parsed_title)
+        art_name = info.artist if info else (nlp.artist_hint or parsed_artist)
         dur_sec = info.duration_sec if info else None
         genre = info.genre if info else ""
+        # Respect emotion detected in natural-language prompt (e.g. "sad story with k by cas")
+        effective_emotion = emotion or nlp.detected_emotion
 
         tags = [g for g in (genre, info.album if info else "") if g]
         lyrics = self.get_lyrics(
@@ -364,7 +370,7 @@ class StoryAgent:
             duration_sec=dur_sec,
             tags=tags,
             query=f"{title} {art_name}".strip(),
-            fallback_emotion=normalize_emotion(emotion) if emotion else "bittersweet",
+            fallback_emotion=normalize_emotion(effective_emotion) if effective_emotion else "bittersweet",
         )
         vstyle = normalize_visual_style(visual_style)
         story, lyr, report = self.create_story_for_song(
@@ -375,7 +381,7 @@ class StoryAgent:
             lyrics=lyrics,
             video_duration_sec=video_duration_sec,
             outro_sec=outro_sec,
-            emotion=emotion,
+            emotion=effective_emotion,
             world_setting=world_setting,
             hook_style=hook_style,
             twist_type=twist_type,
@@ -393,6 +399,15 @@ class StoryAgent:
         package = {
             "mode": "famous_song_to_story",
             "audio_status": "official_preview_30s_and_byoa",
+            "nlp": {
+                **nlp.to_dict(),
+                "match_score": match_score,
+                "match_reason": match_reason,
+                "alternate_matches": [
+                    {"title": m[0].title, "artist": m[0].artist, "score": m[1], "reason": m[2]}
+                    for m in matches[1:4]
+                ],
+            },
             "famous_song": info.to_dict() if info else {
                 "title": title,
                 "artist": art_name,

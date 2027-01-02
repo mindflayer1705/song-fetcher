@@ -459,7 +459,29 @@ pkg = requests.post("${BASE}/story-package", json={
       }
     }
 
-    // --- 9:16 Animated Spider-Verse Vector Canvas Preview ---
+    // --- 9:16 Dynamic 60fps Spider-Verse Vector Canvas Preview ---
+    const RAIN_MOODS = new Set(["sadness", "heartbreak", "betrayal", "bittersweet", "surprise"]);
+    const RAIN_DROPS = Array.from({ length: 68 }, (_, i) => ({
+      x: (i * 53) % 420,
+      y: (i * 97) % 680,
+      sp: 340 + (i % 5) * 85,
+      len: 16 + (i % 4) * 10,
+      w: i % 4 === 0 ? 2.1 : 1.1,
+    }));
+    const LANTERNS = Array.from({ length: 30 }, (_, i) => ({
+      x: (i * 61 + 17) % 360,
+      y: (i * 83) % 640,
+      sp: 18 + (i % 5) * 9,
+      r: 3 + (i % 4) * 2.8,
+      ph: i * 0.9,
+    }));
+    const WIN_SEED = Array.from({ length: 90 }, (_, i) => ({
+      b: i % 9,
+      r: Math.floor(i / 9) % 5,
+      c: Math.floor(i / 45) % 2,
+      blink: (i * 17) % 10,
+    }));
+
     function wrapCanvas(ctx, text, maxW, maxLines) {
       const words = (text || "").split(/\s+/).filter(Boolean);
       const lines = []; let cur = "";
@@ -470,6 +492,83 @@ pkg = requests.post("${BASE}/story-package", json={
       }
       if (cur && lines.length < maxLines) lines.push(cur);
       return lines;
+    }
+
+    function drawVectorCharacter(ctx, cx, cy, s, t, rim, secondary, scarfDir, eyeGlow, blink, tilt = 0) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(tilt);
+      const breath = Math.sin(t * 2.6) * 2.2 * s;
+      const sway = Math.sin(t * 4.2 + scarfDir) * 11 * s;
+      const sway2 = Math.cos(t * 3.1) * 7 * s;
+
+      // Chromatic RGB ghost silhouette
+      ctx.fillStyle = secondary;
+      ctx.globalAlpha = 0.36;
+      ctx.beginPath(); ctx.arc(-4 * s, -42 * s + breath, 25 * s, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+
+      // Flowing wind-animated scarf ribbon (cubic wave!)
+      ctx.fillStyle = secondary;
+      ctx.strokeStyle = rim;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-6 * s, -12 * s + breath);
+      ctx.bezierCurveTo(
+        26 * s * scarfDir, -24 * s + sway,
+        52 * s * scarfDir, -6 * s - sway2,
+        78 * s * scarfDir, -14 * s + sway
+      );
+      ctx.lineTo(70 * s * scarfDir, 2 * s + sway);
+      ctx.bezierCurveTo(
+        46 * s * scarfDir, 8 * s - sway2,
+        22 * s * scarfDir, -4 * s + sway,
+        -6 * s, 6 * s + breath
+      );
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+
+      // Shoulders / torso jacket silhouette
+      ctx.fillStyle = "#080c18";
+      ctx.strokeStyle = rim;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-52 * s, 94 * s);
+      ctx.quadraticCurveTo(0, -24 * s + breath, 52 * s, 94 * s);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+
+      // Jacket collar highlight lines
+      ctx.strokeStyle = secondary;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-14 * s, -10 * s + breath); ctx.lineTo(-2 * s, 26 * s + breath);
+      ctx.moveTo(14 * s, -10 * s + breath); ctx.lineTo(2 * s, 26 * s + breath);
+      ctx.stroke();
+
+      // Head + windswept hair spikes
+      ctx.fillStyle = "#090d1b";
+      ctx.strokeStyle = rim;
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, -44 * s + breath, 24 * s, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#0d1630";
+      ctx.beginPath();
+      ctx.moveTo(-25 * s, -52 * s + breath);
+      ctx.quadraticCurveTo(-8 * s + sway * 0.15, -80 * s + breath, 22 * s + sway * 0.25, -62 * s + breath);
+      ctx.lineTo(26 * s, -48 * s + breath);
+      ctx.quadraticCurveTo(2 * s, -58 * s + breath, -22 * s, -44 * s + breath);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+
+      // Expressive blinking geometric eyes
+      const eyeH = blink ? 1.5 * s : 4.2 * s;
+      ctx.fillStyle = eyeGlow;
+      ctx.beginPath();
+      ctx.moveTo(-12 * s, -44 * s + breath); ctx.lineTo(-3 * s, -46 * s + breath);
+      ctx.lineTo(-4 * s, -46 * s + breath + eyeH); ctx.lineTo(-11 * s, -44 * s + breath + eyeH);
+      ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(3 * s, -46 * s + breath); ctx.lineTo(12 * s, -44 * s + breath);
+      ctx.lineTo(11 * s, -44 * s + breath + eyeH); ctx.lineTo(4 * s, -46 * s + breath + eyeH);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
     }
 
     function drawPreviewFrame(t) {
@@ -484,116 +583,251 @@ pkg = requests.post("${BASE}/story-package", json={
 
       const [bg, primary, secondary, highlight] = PALETTES[st.emotion] || PALETTES.bittersweet;
       const localT = Math.max(0, Math.min(1, (t - sc.start_sec) / Math.max(0.1, sc.duration_sec)));
+      const sceneAge = Math.max(0, t - sc.start_sec);
       const accent = sc.is_song_outro ? "#10b981" : (sc.phase === "twist" ? "#facc15" : (sc.phase === "hook" ? "#ec4899" : primary));
+      // Spider-Verse 12fps stylized motion cadence on hook/twist, smooth 60fps on outro
+      const animT = (sc.phase === "hook" || sc.phase === "twist") ? Math.floor(t * 12) / 12 : t;
+      const beatPulse = 0.5 + 0.5 * Math.sin(t * (sc.is_song_outro ? 6.2 : 3.2));
 
-      // Background gradient
+      // Micro camera shake on hook opening & twist reveal
+      const shakeMag = (sc.phase === "twist" && sceneAge < 0.7) ? 7 * (1 - sceneAge / 0.7)
+        : (sc.phase === "hook" && sceneAge < 0.45) ? 5 * (1 - sceneAge / 0.45) : 0;
+      const sx = shakeMag ? Math.sin(t * 78) * shakeMag : 0;
+      const sy = shakeMag ? Math.cos(t * 64) * shakeMag : 0;
+
+      ctx.save();
+      ctx.translate(sx, sy);
+
+      // Animated gradient backdrop
       const grad = ctx.createLinearGradient(0, 0, W, H);
       grad.addColorStop(0, bg);
-      grad.addColorStop(0.55, primary);
+      grad.addColorStop(0.45 + Math.sin(t * 0.7) * 0.08, primary);
       grad.addColorStop(1, secondary);
       ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, W, H);
+      ctx.fillRect(-12, -12, W + 24, H + 24);
 
-      // Halftone dot grid
-      ctx.fillStyle = "rgba(255,255,255,0.09)";
+      // Moving halftone Ben-Day dot grid
+      ctx.fillStyle = "rgba(255,255,255,0.10)";
+      const dotShift = (animT * 10) % 16;
       for (let y = 8; y < H; y += 16) {
-        for (let x = ((y / 16) % 2) * 8; x < W; x += 16) {
-          ctx.beginPath(); ctx.arc(x, y, sc.is_song_outro ? 2.1 : 1.5, 0, Math.PI * 2); ctx.fill();
+        const off = ((y / 16) % 2) * 8 + dotShift * 0.5;
+        for (let x = off - 16; x < W + 16; x += 16) {
+          const r = sc.is_song_outro ? (1.5 + beatPulse * 1.1) : 1.5;
+          ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
         }
       }
 
-      // Kinetic speed lines (Hook & Twist) or glowing shafts (Outro)
+      // Dynamic camera transform (dutch tilt, whip zoom, pullback)
+      const camZoom = sc.phase === "hook" ? (1.02 + localT * 0.14)
+        : sc.phase === "build" ? (1.0 + localT * 0.11)
+        : sc.is_song_outro ? (1.10 - localT * 0.10) : (1.0 + localT * 0.06);
+      const camTilt = sc.phase === "twist" ? (-0.07 + localT * 0.05)
+        : sc.phase === "build" ? Math.sin(t * 0.8) * 0.035 : 0;
+      const parallaxPan = (localT - 0.5) * (sc.phase === "setup" ? -42 : 22);
+
+      // Speed lines / diagonal light shafts
       ctx.save();
       if (sc.phase === "hook" || sc.phase === "twist") {
-        const spin = Math.sin(t * 7) * 0.06;
         ctx.translate(W / 2, H * 0.42);
-        ctx.rotate(spin);
-        ctx.fillStyle = "rgba(255,255,255,0.10)";
-        for (let i = 0; i < 16; i++) {
-          const a = (i / 16) * Math.PI * 2;
+        ctx.rotate(Math.sin(animT * 6) * 0.12);
+        for (let i = 0; i < 22; i++) {
+          const a = (i / 22) * Math.PI * 2;
+          ctx.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.14)" : accent + "33";
           ctx.beginPath(); ctx.moveTo(0, 0);
-          ctx.lineTo(Math.cos(a) * 520, Math.sin(a) * 520);
-          ctx.lineTo(Math.cos(a + 0.09) * 520, Math.sin(a + 0.09) * 520);
+          ctx.lineTo(Math.cos(a) * 560, Math.sin(a) * 560);
+          ctx.lineTo(Math.cos(a + 0.07) * 560, Math.sin(a + 0.07) * 560);
           ctx.closePath(); ctx.fill();
         }
       } else {
-        ctx.fillStyle = sc.is_song_outro ? "rgba(255,255,255,0.09)" : "rgba(255,255,255,0.05)";
-        const drift = (t * 28) % 90;
-        for (let x = -120; x < W + 120; x += 90) {
+        const drift = (t * 36) % 88;
+        ctx.fillStyle = sc.is_song_outro ? "rgba(255,255,255,0.11)" : "rgba(255,255,255,0.06)";
+        for (let x = -120; x < W + 140; x += 88) {
           ctx.beginPath();
-          ctx.moveTo(x + drift, 0); ctx.lineTo(x + drift + 36, 0);
-          ctx.lineTo(x + drift - 95, H); ctx.lineTo(x + drift - 135, H);
+          ctx.moveTo(x + drift, 0); ctx.lineTo(x + drift + 38, 0);
+          ctx.lineTo(x + drift - 110, H); ctx.lineTo(x + drift - 150, H);
           ctx.closePath(); ctx.fill();
         }
       }
       ctx.restore();
 
-      // Outro bloom halo
-      if (sc.is_song_outro) {
-        const r = 78 + Math.sin(t * 3.2) * 14 + localT * 30;
-        const rg = ctx.createRadialGradient(W / 2, H * 0.40, 8, W / 2, H * 0.40, r * 1.6);
-        rg.addColorStop(0, "rgba(255,255,255,0.58)");
-        rg.addColorStop(0.5, highlight + "66");
-        rg.addColorStop(1, "rgba(0,0,0,0)");
-        ctx.fillStyle = rg;
-        ctx.beginPath(); ctx.arc(W / 2, H * 0.40, r * 1.6, 0, Math.PI * 2); ctx.fill();
+      // World layer under camera transform
+      ctx.save();
+      ctx.translate(W / 2, H * 0.58);
+      ctx.rotate(camTilt);
+      ctx.scale(camZoom, camZoom);
+      ctx.translate(-W / 2, -H * 0.58);
+
+      // Far parallax skyline
+      const farX = parallaxPan * 0.35;
+      ctx.fillStyle = "rgba(8,12,26,0.58)";
+      const farB = [-40, 20, 75, 130, 195, 250, 310, 370, 420];
+      const farH = [165, 220, 140, 255, 190, 270, 185, 210];
+      for (let i = 0; i < farH.length; i++) {
+        ctx.fillRect(farB[i] + farX, H * 0.72 - farH[i], farB[i + 1] - farB[i] + 3, farH[i] + 120);
       }
 
-      // Stylized geometric skyline (zooms slowly for camera motion)
-      const zoom = 1 + localT * 0.08;
-      ctx.save();
-      ctx.translate(W / 2, H * 0.68);
-      ctx.scale(zoom, zoom);
-      ctx.translate(-W / 2, -H * 0.68);
-      const bld = [0, 38, 70, 108, 150, 195, 240, 286, 330, 360];
-      const hs = [110, 165, 95, 190, 130, 205, 140, 175, 120];
-      ctx.fillStyle = "#070a14";
+      // Near skyline with flickering lit window grid
+      const nearX = parallaxPan * 0.85;
+      const bld = [-30, 22, 68, 118, 168, 224, 276, 330, 395];
+      const hs = [120, 178, 108, 198, 142, 214, 152, 186];
+      ctx.fillStyle = "#060913";
       ctx.strokeStyle = highlight;
       ctx.lineWidth = 1.6;
       for (let i = 0; i < hs.length; i++) {
-        ctx.fillRect(bld[i], H * 0.72 - hs[i], bld[i + 1] - bld[i] + 2, hs[i] + 80);
-        ctx.strokeRect(bld[i], H * 0.72 - hs[i], bld[i + 1] - bld[i] + 2, hs[i]);
+        const bx = bld[i] + nearX, bw = bld[i + 1] - bld[i] + 2, by = H * 0.73 - hs[i];
+        ctx.fillRect(bx, by, bw, hs[i] + 120);
+        ctx.strokeRect(bx, by, bw, hs[i]);
+      }
+      // Lit windows
+      WIN_SEED.forEach((w) => {
+        if (w.b >= hs.length) return;
+        const lit = Math.sin(t * 2 + w.blink) > -0.45;
+        if (!lit) return;
+        const bx = bld[w.b] + nearX + 10 + w.c * 14;
+        const by = H * 0.73 - hs[w.b] + 14 + w.r * 22;
+        if (by > H * 0.70) return;
+        ctx.fillStyle = (w.blink % 2 === 0) ? highlight : secondary;
+        ctx.globalAlpha = 0.62;
+        ctx.fillRect(bx, by, 7, 11);
+      });
+      ctx.globalAlpha = 1;
+
+      // Wet reflective street shimmer
+      ctx.fillStyle = "#05070e";
+      ctx.fillRect(-40, H * 0.71, W + 80, 140);
+      for (let i = 0; i < 12; i++) {
+        const rx = ((i * 39 + Math.sin(t * 1.4 + i) * 14) % W);
+        const ry = H * 0.72 + (i % 4) * 12;
+        ctx.fillStyle = i % 2 === 0 ? highlight : secondary;
+        ctx.globalAlpha = 0.16 + beatPulse * 0.1;
+        ctx.fillRect(rx, ry, 28 + (i % 3) * 18, 2.5);
+      }
+      ctx.globalAlpha = 1;
+
+      // Outro radiant bloom + pulsing soundwave rings + equalizer bars!
+      if (sc.is_song_outro) {
+        const r = 74 + beatPulse * 24 + localT * 26;
+        const rg = ctx.createRadialGradient(W / 2, H * 0.39, 8, W / 2, H * 0.39, r * 1.9);
+        rg.addColorStop(0, "rgba(255,255,255,0.68)");
+        rg.addColorStop(0.45, highlight + "77");
+        rg.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = rg;
+        ctx.beginPath(); ctx.arc(W / 2, H * 0.39, r * 1.9, 0, Math.PI * 2); ctx.fill();
+
+        for (let ring = 0; ring < 3; ring++) {
+          const rr = 48 + ((t * 72 + ring * 58) % 175);
+          ctx.strokeStyle = ring % 2 === 0 ? highlight : "#34d399";
+          ctx.globalAlpha = Math.max(0, 1 - rr / 220) * 0.75;
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(W / 2, H * 0.39, rr, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        for (let i = 0; i < 20; i++) {
+          const bh = 14 + Math.abs(Math.sin(t * 7.5 + i * 0.65)) * 48;
+          ctx.fillStyle = i % 2 === 0 ? "#34d399" : highlight;
+          ctx.globalAlpha = 0.78;
+          ctx.fillRect(24 + i * 16, H * 0.71 - bh, 10, bh);
+        }
+        ctx.globalAlpha = 1;
       }
 
-      // Vector character silhouettes
-      const bob = Math.sin(t * 2.2) * 3;
-      const drawChar = (cx, cy, s, rim) => {
-        ctx.fillStyle = "#090d1b"; ctx.strokeStyle = rim; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.arc(cx, cy - 42 * s + bob, 24 * s, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(cx - 46 * s, cy + 78 * s);
-        ctx.quadraticCurveTo(cx, cy - 16 * s + bob, cx + 46 * s, cy + 78 * s);
-        ctx.closePath(); ctx.fill(); ctx.stroke();
-      };
+      // Expressive animated characters
+      const blink = (t % 3.6) > 3.44;
       if (sc.phase === "setup") {
-        drawChar(W * 0.34, H * 0.56, 0.92, highlight);
-        drawChar(W * 0.66, H * 0.57, 0.88, accent);
+        drawVectorCharacter(ctx, W * 0.31 + parallaxPan * 0.35, H * 0.56, 0.90, animT, highlight, secondary, -1, "#fff", blink, -0.02);
+        drawVectorCharacter(ctx, W * 0.70 + parallaxPan * 0.35, H * 0.57, 0.86, animT + 0.8, accent, primary, 1, highlight, blink, 0.02);
       } else if (sc.phase === "twist") {
-        // Chromatic RGB split silhouette flash
-        drawChar(W * 0.5 - 5, H * 0.54, 1.12, "#ff2a85");
-        drawChar(W * 0.5 + 5, H * 0.54, 1.12, "#22d3ee");
-        drawChar(W * 0.5, H * 0.54, 1.12, "#facc15");
+        // Dramatic diagonal split-panel comic reveal
+        ctx.save();
+        ctx.strokeStyle = accent; ctx.lineWidth = 6;
+        ctx.strokeRect(24, 150, W - 48, 250);
+        ctx.beginPath(); ctx.moveTo(W * 0.54, 150); ctx.lineTo(W * 0.46, 400); ctx.stroke();
+        drawVectorCharacter(ctx, W * 0.31, 315, 0.92, animT, "#ff2a85", highlight, -1, "#fff", false, -0.05);
+        drawVectorCharacter(ctx, W * 0.70, 318, 0.92, animT + 0.5, "#22d3ee", accent, 1, accent, false, 0.05);
+        ctx.restore();
       } else {
-        drawChar(W * 0.5, H * 0.55, 1.05, sc.is_song_outro ? "#34d399" : highlight);
+        drawVectorCharacter(
+          ctx, W * 0.5, H * 0.55,
+          sc.phase === "hook" ? 1.12 : 1.04,
+          animT, sc.is_song_outro ? "#34d399" : highlight, secondary, 1,
+          sc.is_song_outro ? "#fef08a" : "#ffffff", blink,
+          sc.phase === "hook" ? Math.sin(animT * 2.5) * 0.03 : 0
+        );
       }
       ctx.restore();
 
-      // Animated comic frame border
-      ctx.strokeStyle = highlight; ctx.lineWidth = 3; ctx.strokeRect(10, 10, W - 20, H - 20);
-      ctx.strokeStyle = accent; ctx.lineWidth = 2; ctx.strokeRect(14, 14, W - 28, H - 28);
+      // Dynamic weather overlay (rain streaks + puddle ripples OR glowing lanterns)
+      if (RAIN_MOODS.has(st.emotion)) {
+        ctx.strokeStyle = highlight;
+        RAIN_DROPS.forEach((d) => {
+          const rx = (d.x - t * 140) % (W + 80);
+          const x = rx < -40 ? rx + W + 80 : rx;
+          const y = (d.y + t * d.sp) % (H * 0.74);
+          ctx.lineWidth = d.w;
+          ctx.globalAlpha = 0.25 + (d.w > 1.5 ? 0.24 : 0);
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 10, y + d.len); ctx.stroke();
+        });
+        ctx.globalAlpha = 0.32;
+        for (let r = 0; r < 5; r++) {
+          const rad = ((t * 36 + r * 28) % 42);
+          ctx.beginPath();
+          ctx.ellipse(58 + r * 62, H * 0.735 + (r % 2) * 14, rad, rad * 0.25, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      } else {
+        LANTERNS.forEach((l) => {
+          const y = H * 0.78 - ((l.y + t * l.sp) % (H * 0.85));
+          const x = l.x + Math.sin(t * 1.4 + l.ph) * 16;
+          ctx.fillStyle = l.ph % 2 < 1 ? highlight : "#fde047";
+          ctx.globalAlpha = 0.55;
+          ctx.beginPath(); ctx.arc(x, y, l.r, 0, Math.PI * 2); ctx.fill();
+          ctx.globalAlpha = 0.14;
+          ctx.beginPath(); ctx.arc(x, y, l.r * 2.5, 0, Math.PI * 2); ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+      }
 
-      // Top pills
+      // Scene-entry diagonal comic slash wipe transition
+      if (sceneAge < 0.32) {
+        const p = 1 - sceneAge / 0.32;
+        ctx.save();
+        ctx.fillStyle = accent;
+        ctx.globalAlpha = p * 0.78;
+        ctx.beginPath();
+        ctx.moveTo(-40 + (1 - p) * W, 0);
+        ctx.lineTo(90 + (1 - p) * W, 0);
+        ctx.lineTo(-90 + (1 - p) * W, H);
+        ctx.lineTo(-220 + (1 - p) * W, H);
+        ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+
+      // Outer graphic comic borders (RGB shift on twist/hook)
+      if (sc.phase === "hook" || sc.phase === "twist") {
+        ctx.strokeStyle = "#ff2a85"; ctx.lineWidth = 3; ctx.strokeRect(8, 12, W - 18, H - 22);
+        ctx.strokeStyle = "#22d3ee"; ctx.lineWidth = 2.5; ctx.strokeRect(12, 8, W - 22, H - 18);
+      } else {
+        ctx.strokeStyle = highlight; ctx.lineWidth = 3; ctx.strokeRect(10, 10, W - 20, H - 20);
+        ctx.strokeStyle = accent; ctx.lineWidth = 2; ctx.strokeRect(14, 14, W - 28, H - 28);
+      }
+
+      // Top status pills
       ctx.fillStyle = accent;
-      ctx.fillRect(22, 24, 165, 28);
+      ctx.fillRect(22, 24, 178, 28);
       ctx.fillStyle = "#080b14"; ctx.font = "900 11px Segoe UI, sans-serif";
-      ctx.fillText(sc.is_song_outro ? `SONG FULL OUTRO` : `SCENE ${sc.scene_index} · ${sc.phase.toUpperCase()}`, 32, 42);
-      ctx.fillStyle = "rgba(6,10,20,0.82)"; ctx.fillRect(W - 96, 24, 74, 28);
+      ctx.fillText(sc.is_song_outro ? "♪ SONG FULL OUTRO" : `SCENE ${sc.scene_index} · ${sc.phase.toUpperCase()}`, 32, 42);
+      ctx.fillStyle = "rgba(6,10,20,0.84)"; ctx.fillRect(W - 96, 24, 74, 28);
       ctx.fillStyle = "#fff"; ctx.font = "700 11px Consolas, monospace";
       ctx.fillText(`${t.toFixed(1)}s`, W - 78, 42);
 
-      // Bottom caption card
-      ctx.fillStyle = "rgba(7, 10, 20, 0.84)";
+      // Kinetic pop-in bottom caption card
+      const slideIn = sceneAge < 0.25 ? (1 - sceneAge / 0.25) * 24 : 0;
+      ctx.save();
+      ctx.translate(0, slideIn);
+      ctx.fillStyle = "rgba(7, 10, 20, 0.86)";
       ctx.fillRect(18, H - 185, W - 36, 142);
-      ctx.strokeStyle = accent; ctx.lineWidth = 2;
+      ctx.strokeStyle = accent; ctx.lineWidth = 2.5;
       ctx.strokeRect(18, H - 185, W - 36, 142);
       ctx.textAlign = "center";
       ctx.font = "800 17px Segoe UI, sans-serif";
@@ -604,29 +838,32 @@ pkg = requests.post("${BASE}/story-package", json={
         ctx.fillStyle = "#ffffff"; ctx.fillText(ln, W / 2, H - 146 + i * 24);
       });
       if (sc.lyric_cue && !sc.is_song_outro) {
-        ctx.fillStyle = highlight; ctx.font = "600 11px Segoe UI, sans-serif";
+        ctx.fillStyle = highlight; ctx.font = "700 11px Segoe UI, sans-serif";
         ctx.fillText("♪ " + sc.lyric_cue.slice(0, 44), W / 2, H - 56);
       } else if (sc.is_song_outro) {
-        ctx.fillStyle = "#34d399"; ctx.font = "800 12px Segoe UI, sans-serif";
+        ctx.fillStyle = "#34d399"; ctx.font = "900 11.5px Segoe UI, sans-serif";
         ctx.fillText("VO MUTED · SONG PLAYING 100% FULL VOLUME", W / 2, H - 56);
       }
       ctx.textAlign = "left";
+      ctx.restore();
 
-      // Audio mix meter bar (VO vs SONG)
+      // Animated bouncing VU audio mix meters (VO vs SONG)
       const vo = sc.voiceover_volume_pct ?? (sc.is_song_outro ? 0 : 100);
       const sg = sc.song_volume_pct ?? 30;
-      ctx.fillStyle = "#cbd5e1"; ctx.font = "700 10px Consolas, monospace";
+      const voBounce = vo > 0 ? Math.max(0, vo - 8 + Math.sin(t * 14) * 8) : 0;
+      const sgBounce = Math.min(100, Math.max(0, sg - 6 + beatPulse * 12));
+      ctx.fillStyle = "#e2e8f0"; ctx.font = "700 10px Consolas, monospace";
       ctx.fillText(`VO ${vo}%`, 22, H - 22);
       ctx.fillStyle = "#1e293b"; ctx.fillRect(68, H - 30, 88, 9);
-      ctx.fillStyle = "#f472b6"; ctx.fillRect(68, H - 30, 0.88 * vo, 9);
-      ctx.fillStyle = "#cbd5e1"; ctx.fillText(`SONG ${sg}%`, 178, H - 22);
+      ctx.fillStyle = "#f472b6"; ctx.fillRect(68, H - 30, 0.88 * voBounce, 9);
+      ctx.fillStyle = "#e2e8f0"; ctx.fillText(`SONG ${sg}%`, 178, H - 22);
       ctx.fillStyle = "#1e293b"; ctx.fillRect(240, H - 30, 96, 9);
-      ctx.fillStyle = "#34d399"; ctx.fillRect(240, H - 30, 0.96 * sg, 9);
+      ctx.fillStyle = "#34d399"; ctx.fillRect(240, H - 30, 0.96 * sgBounce, 9);
 
-      const scrub = $("previewScrub");
-      if (scrub) scrub.value = t;
-      const lbl = $("previewTime");
-      if (lbl) lbl.textContent = `${t.toFixed(1)}s / ${st.duration_sec.toFixed(1)}s`;
+      ctx.restore();
+
+      const scrub = $("previewScrub"); if (scrub) scrub.value = t;
+      const lbl = $("previewTime"); if (lbl) lbl.textContent = `${t.toFixed(1)}s / ${st.duration_sec.toFixed(1)}s`;
     }
 
     function stopPreview() {
@@ -666,6 +903,8 @@ pkg = requests.post("${BASE}/story-package", json={
 
       let songBlock = "";
       if (fs) {
+        const nlp = pkg.nlp || null;
+        const nlpBadge = nlp ? `<div class="row-actions" style="margin-top:6px;"><span class="pill ok">NLP understood: ${esc(fs.title)} — ${esc(fs.artist)} (${esc(nlp.match_reason || "matched")})</span>${(nlp.alternate_matches || []).map((a) => `<button class="btn sm js-alt-song" data-song="${esc(a.title + " by " + a.artist)}">Alt: ${esc(a.title)}</button>`).join("")}</div>` : "";
         const soundalikeHtml = (pkg.legal_soundalike_queries || []).map((q) =>
           `<button class="btn sm js-soundalike" data-q="${esc(q)}">Try free: ${esc(q)}</button>`
         ).join(" ");
@@ -677,7 +916,8 @@ pkg = requests.post("${BASE}/story-package", json={
               <div style="flex:1;min-width:220px;">
                 <h3 style="margin:0">${esc(fs.title)} — ${esc(fs.artist)}</h3>
                 <p class="muted" style="margin:4px 0;">${esc(fs.album || "")} ${fs.genre ? "· " + esc(fs.genre) : ""} ${fs.release_year ? "· " + esc(fs.release_year) : ""} ${fs.duration_sec ? "· " + Math.round(fs.duration_sec) + "s" : ""}</p>
-                <p class="muted" style="margin:4px 0;font-size:0.79rem;">${esc(fs.audio_note)}</p>
+                ${nlpBadge}
+                <p class="muted" style="margin:6px 0;font-size:0.79rem;">${esc(fs.audio_note)}</p>
                 <div class="row-actions" style="margin-top:8px;">
                   ${fs.official_url ? `<a class="btn sm" href="${esc(fs.official_url)}" target="_blank">Open Official Track</a>` : ""}
                   <label class="btn sm" style="margin:0;cursor:pointer;">Upload Your Licensed MP3/M4A/WAV <input type="file" id="byoaInput" accept="audio/*" style="display:none" /></label>
@@ -806,6 +1046,13 @@ pkg = requests.post("${BASE}/story-package", json={
       $("storyResult").querySelectorAll(".js-copy").forEach((b) => {
         b.onclick = () => copyText(b.dataset.copyVal || "");
       });
+      $("storyResult").querySelectorAll(".js-alt-song").forEach((b) => {
+        b.onclick = () => {
+          $("stMode").value = "famous_song";
+          $("stQuery").value = b.dataset.song;
+          $("btnGenStory").click();
+        };
+      });
       $("storyResult").querySelectorAll(".js-soundalike").forEach((b) => {
         b.onclick = () => {
           document.querySelector('[data-tab="fetcher"]').click();
@@ -871,11 +1118,42 @@ pkg = requests.post("${BASE}/story-package", json={
 
     $("btnSearchSongs").addEventListener("click", async () => {
       const q = $("sfQuery").value.trim(); if (!q) return toast("Enter a query first.");
-      $("fetcherStatus").textContent = "Searching…";
-      const data = await fetch("/search?" + new URLSearchParams({ q, limit: "10", format: $("sfFormat").value, commercial_only: String($("sfCommercial").checked) })).then((r) => r.json());
-      const rows = (data.results || []).map((c) => `<tr><td><strong>${esc(c.title)}</strong><br/><span class="muted">${esc(c.artist)}</span></td><td>${esc(c.provider)}</td><td>${c.duration_sec ? Math.round(c.duration_sec) + "s" : "?"}</td><td><span class="pill ${c.commercial_allowed ? "ok" : "warn"}">${esc(c.license_name)}</span></td><td>${c.score}</td></tr>`).join("");
-      $("fetcherResult").innerHTML = `<div class="card"><h2>Results (${data.count})</h2><table><thead><tr><th>Track</th><th>Source</th><th>Dur</th><th>License</th><th>Score</th></tr></thead><tbody>${rows}</tbody></table></div>`;
-      $("fetcherStatus").textContent = `Found ${data.count}.`;
+      $("fetcherStatus").textContent = "Running NLP famous-song + free-catalog search…";
+      const [freeRes, famRes] = await Promise.all([
+        fetch("/search?" + new URLSearchParams({ q, limit: "10", format: $("sfFormat").value, commercial_only: String($("sfCommercial").checked) })).then((r) => r.json()).catch(() => ({ count: 0, results: [] })),
+        fetch("/resolve-song", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ song: q }) }).then((r) => r.ok ? r.json() : null).catch(() => null),
+      ]);
+      let famHtml = "";
+      if (famRes && famRes.famous_song) {
+        const fs = famRes.famous_song;
+        famHtml = `
+          <div class="card" style="border-color:rgba(124,108,240,0.55)">
+            <h2>Best Famous Song Match (NLP: ${esc(famRes.match_reason)})</h2>
+            <div class="famous-card">
+              ${fs.artwork_url ? `<img src="${esc(fs.artwork_url)}" alt="cover" />` : ""}
+              <div style="flex:1">
+                <h3 style="margin:0">${esc(fs.title)} — ${esc(fs.artist)}</h3>
+                <p class="muted" style="margin:4px 0;">${esc(fs.album || "")} · ${esc(fs.genre || "")} · ${esc(fs.release_year || "")} · Lyrics: <strong>${esc((famRes.lyrics || {}).status || "unknown")}</strong></p>
+                ${fs.preview_url ? `<audio controls src="${esc(fs.preview_url)}"></audio>` : ""}
+                <div class="row-actions" style="margin-top:8px;">
+                  <button class="btn primary sm" id="btnJumpFamous">Build Vector Story for This Song →</button>
+                </div>
+              </div>
+            </div>
+          </div>`;
+      }
+      const rows = (freeRes.results || []).map((c) => `<tr><td><strong>${esc(c.title)}</strong><br/><span class="muted">${esc(c.artist)}</span></td><td>${esc(c.provider)}</td><td>${c.duration_sec ? Math.round(c.duration_sec) + "s" : "?"}</td><td><span class="pill ${c.commercial_allowed ? "ok" : "warn"}">${esc(c.license_name)}</span></td><td>${c.score}</td></tr>`).join("");
+      $("fetcherResult").innerHTML = `${famHtml}<div class="card"><h2>Free Royalty-Free Alternatives (${freeRes.count})</h2><table><thead><tr><th>Track</th><th>Source</th><th>Dur</th><th>License</th><th>Score</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+      const jump = $("btnJumpFamous");
+      if (jump && famRes && famRes.famous_song) {
+        jump.onclick = () => {
+          document.querySelector('[data-tab="studio"]').click();
+          $("stMode").value = "famous_song";
+          $("stQuery").value = `${famRes.famous_song.title} by ${famRes.famous_song.artist}`;
+          $("btnGenStory").click();
+        };
+      }
+      $("fetcherStatus").textContent = famRes ? `Matched "${famRes.famous_song.title}" + ${freeRes.count} free tracks.` : `Found ${freeRes.count} free tracks.`;
     });
 
     $("btnFetchBest").addEventListener("click", async () => {

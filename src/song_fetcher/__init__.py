@@ -1,9 +1,10 @@
 """Song Fetcher: Free recordings (max lossy quality), lyrics, and emotional Instagram anime story agent."""
 
 from .config import Settings
-from .famous_songs import FamousSongInfo, parse_song_input, resolve_famous_song
+from .famous_songs import FamousSongInfo, parse_song_input, resolve_famous_song, search_famous_songs
 from .lyrics import LyricsLine, LyricsResult, fetch_lyrics
 from .models import AudioSpecs, AudioVariant, SongResult, TrackCandidate
+from .nlp_search import NLPSongQuery, analyze_song_query
 from .service import SongFetcher, SongFetchError
 from .story_agent import StoryAgent
 from .storyboard import render_scene_svg
@@ -27,6 +28,7 @@ __all__ = [
     "FamousSongInfo",
     "LyricsLine",
     "LyricsResult",
+    "NLPSongQuery",
     "Settings",
     "SongFetchError",
     "SongFetcher",
@@ -36,11 +38,13 @@ __all__ = [
     "StoryScene",
     "TrackCandidate",
     "VerificationReport",
+    "analyze_song_query",
     "fetch_lyrics",
     "fetch_song",
     "parse_song_input",
     "render_scene_svg",
     "resolve_famous_song",
+    "search_famous_songs",
     "search_songs",
     "verify_story_package",
 ]

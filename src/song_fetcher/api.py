@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse, HTMLResponse, Response
 from pydantic import BaseModel, Field
 
 from .config import Settings
-from .famous_songs import resolve_famous_song
+from .famous_songs import search_famous_songs
 from .quality import get_ffmpeg_binary
 from .service import SongFetcher, SongFetchError
 from .story_agent import StoryAgent
@@ -279,16 +279,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/resolve-song")
     def resolve_song_endpoint(req: ResolveSongRequest) -> dict:
-        info = resolve_famous_song(
+        matches, nlp = search_famous_songs(
             req.song,
             artist=req.artist,
+            limit=5,
             timeout_sec=min(12.0, cfg.request_timeout_sec),
             user_agent=cfg.user_agent,
         )
-        if info is None:
+        if not matches:
             raise HTTPException(status_code=404, detail=f"Could not resolve '{req.song}'")
+        info, sc, reason = matches[0]
         lyrics = story_agent.get_lyrics(info.title, info.artist, duration_sec=info.duration_sec, tags=[info.genre])
-        return {"famous_song": info.to_dict(), "lyrics": lyrics.to_dict()}
+        return {
+            "famous_song": info.to_dict(),
+            "match_score": sc,
+            "match_reason": reason,
+            "nlp": nlp.to_dict(),
+            "candidates": [
+                {**m[0].to_dict(), "match_score": m[1], "match_reason": m[2]}
+                for m in matches
+            ],
+            "lyrics": lyrics.to_dict(),
+        }
 
     @app.post("/famous-story")
     def famous_story(req: FamousSongRequest) -> dict:

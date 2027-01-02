@@ -6,6 +6,8 @@ from typing import Any
 
 import httpx
 
+from .nlp_search import NLPSongQuery, analyze_song_query, score_itunes_candidate
+
 ITUNES_SEARCH_URL = "https://itunes.apple.com/search"
 
 _LEAD_IN_RE = re.compile(
@@ -46,80 +48,82 @@ class FamousSongInfo:
 
 
 def parse_song_input(raw_text: str, artist_hint: str = "") -> tuple[str, str]:
-    """Extract `(title, artist)` from natural language song requests.
-
-    Examples:
-      - "K. by Cigarettes After Sex" -> ("K.", "Cigarettes After Sex")
-      - "make a story with the song K. by Cigarettes After Sex" -> ("K.", "Cigarettes After Sex")
-      - "Blinding Lights - The Weeknd" -> ("Blinding Lights", "The Weeknd")
-      - ("K.", "Cigarettes After Sex") -> ("K.", "Cigarettes After Sex")
-    """
-    raw = " ".join((raw_text or "").strip().split())
-    hint = " ".join((artist_hint or "").strip().split())
-    if not raw:
-        return ("", hint)
-
-    if hint:
-        cleaned = raw.strip('"\' ')
-        return (cleaned, hint)
-
-    # Strip conversational lead-in phrases carefully without eating short song titles like "K."
-    stripped = _LEAD_IN_RE.sub("", raw).strip()
-    if not stripped:
-        stripped = raw
-    stripped = stripped.strip('"\' ')
-
-    # Prefer explicit "Title by Artist"
-    parts = _BY_SPLIT_RE.split(stripped, maxsplit=1)
-    if len(parts) == 2 and parts[0].strip() and parts[1].strip():
-        return (parts[0].strip('"\' ,'), parts[1].strip('"\' ,'))
-
-    # Secondary: "Title - Artist"
-    dparts = _DASH_SPLIT_RE.split(stripped, maxsplit=1)
-    if len(dparts) == 2 and dparts[0].strip() and dparts[1].strip():
-        return (dparts[0].strip('"\' ,'), dparts[1].strip('"\' ,'))
-
-    return (stripped, "")
+    """Extract `(title, artist)` from natural language song requests using NLP."""
+    nlp = analyze_song_query(raw_text, artist_override=artist_hint)
+    if nlp.title_hint or nlp.artist_hint:
+        return (nlp.title_hint, nlp.artist_hint)
+    return (nlp.cleaned_query, nlp.artist_hint)
 
 
-def _norm_tokens(text: str) -> set[str]:
-    return set(_WORD_RE.findall((text or "").lower()))
+def search_famous_songs(
+    raw_text: str,
+    artist: str = "",
+    *,
+    limit: int = 5,
+    timeout_sec: float = 10.0,
+    user_agent: str = "SongFetcher/0.4 (NLP Famous Song Resolver)",
+) -> tuple[list[tuple[FamousSongInfo, float, str]], NLPSongQuery]:
+    """Multi-query NLP search across iTunes with fuzzy title+artist partition scoring."""
+    nlp = analyze_song_query(raw_text, artist_override=artist)
+    if not nlp.search_terms:
+        return [], nlp
 
+    dedup: dict[str, dict[str, Any]] = {}
+    with httpx.Client(follow_redirects=True, timeout=timeout_sec) as client:
+        for term in nlp.search_terms:
+            try:
+                resp = client.get(
+                    ITUNES_SEARCH_URL,
+                    params={"term": term, "entity": "song", "limit": "25"},
+                    headers={"User-Agent": user_agent},
+                )
+                resp.raise_for_status()
+                for row in resp.json().get("results", []) or []:
+                    tid = str(row.get("trackId") or f"{row.get('trackName')}|{row.get('artistName')}")
+                    if tid not in dedup:
+                        dedup[tid] = row
+            except Exception:
+                continue
 
-def _match_score(item: dict[str, Any], target_title: str, target_artist: str) -> float:
-    t_item = str(item.get("trackName") or "")
-    a_item = str(item.get("artistName") or "")
+    if not dedup:
+        return [], nlp
 
-    t_low = target_title.strip().lower().rstrip(".")
-    ti_low = t_item.strip().lower().rstrip(".")
-    if t_low and t_low == ti_low:
-        t_score = 60.0
-    else:
-        ta = _norm_tokens(target_title)
-        tb = _norm_tokens(t_item)
-        t_score = (len(ta & tb) / max(1, len(ta | tb))) * 45.0 if ta and tb else 0.0
+    scored: list[tuple[dict[str, Any], float, str]] = []
+    for row in dedup.values():
+        sc, reason = score_itunes_candidate(row, nlp)
+        if sc >= 18.0:
+            scored.append((row, sc, reason))
+    scored.sort(key=lambda x: x[1], reverse=True)
 
-    a_score = 0.0
-    if target_artist:
-        a_low = target_artist.strip().lower()
-        ai_low = a_item.strip().lower()
-        if a_low == ai_low:
-            a_score = 40.0
-        elif a_low in ai_low or ai_low in a_low:
-            a_score = 30.0
-        else:
-            aa = _norm_tokens(target_artist)
-            ab = _norm_tokens(a_item)
-            a_score = (len(aa & ab) / max(1, len(aa))) * 30.0 if aa and ab else -15.0
-
-    # Mild boost for exact studio album originals over karaoke/covers/tributes
-    penalty = 0.0
-    combo = f"{t_item} {a_item} {item.get('collectionName') or ''}".lower()
-    if any(k in combo for k in ("karaoke", "tribute", "cover version", "instrumental version", "lullaby")):
-        if not any(k in target_title.lower() for k in ("karaoke", "cover", "instrumental")):
-            penalty = -25.0
-
-    return t_score + a_score + penalty
+    results: list[tuple[FamousSongInfo, float, str]] = []
+    for best, sc, reason in scored[: max(1, limit)]:
+        art = str(best.get("artworkUrl100") or "")
+        if art:
+            art = art.replace("100x100bb.jpg", "600x600bb.jpg")
+        ms = best.get("trackTimeMillis")
+        dur = round(float(ms) / 1000.0, 2) if isinstance(ms, (int, float)) and ms > 0 else None
+        rel = str(best.get("releaseDate") or "")
+        year = rel[:4] if len(rel) >= 4 else ""
+        results.append(
+            (
+                FamousSongInfo(
+                    title=str(best.get("trackName") or nlp.title_hint or raw_text),
+                    artist=str(best.get("artistName") or nlp.artist_hint or "Unknown Artist"),
+                    album=str(best.get("collectionName") or ""),
+                    genre=str(best.get("primaryGenreName") or ""),
+                    release_year=year,
+                    duration_sec=dur,
+                    artwork_url=art,
+                    preview_url=str(best.get("previewUrl") or ""),
+                    official_url=str(best.get("trackViewUrl") or ""),
+                    source="itunes",
+                    is_copyrighted_commercial=True,
+                ),
+                sc,
+                reason,
+            )
+        )
+    return results, nlp
 
 
 def resolve_famous_song(
@@ -127,63 +131,17 @@ def resolve_famous_song(
     artist: str = "",
     *,
     timeout_sec: float = 10.0,
-    user_agent: str = "SongFetcher/0.3 (Famous Song Resolver)",
+    user_agent: str = "SongFetcher/0.4 (NLP Famous Song Resolver)",
 ) -> FamousSongInfo | None:
-    """Resolve any commercial/famous song via the public iTunes Search API (zero API key)."""
-    title_q, artist_q = parse_song_input(raw_text, artist_hint=artist)
-    if not title_q:
-        return None
-
-    term = f"{title_q} {artist_q}".strip()
-    try:
-        with httpx.Client(follow_redirects=True, timeout=timeout_sec) as client:
-            resp = client.get(
-                ITUNES_SEARCH_URL,
-                params={"term": term, "entity": "song", "limit": "12"},
-                headers={"User-Agent": user_agent},
-            )
-            resp.raise_for_status()
-            rows = resp.json().get("results", []) or []
-    except Exception:
-        return None
-
-    if not rows:
-        return None
-
-    best = max(rows, key=lambda it: _match_score(it, title_q, artist_q))
-    if _match_score(best, title_q, artist_q) < 15.0:
-        # If user wrote "Artist - Title" reversed, try swapped check
-        if artist_q:
-            best_sw = max(rows, key=lambda it: _match_score(it, artist_q, title_q))
-            if _match_score(best_sw, artist_q, title_q) >= 15.0:
-                best = best_sw
-            else:
-                return None
-        else:
-            return None
-
-    art = str(best.get("artworkUrl100") or "")
-    if art:
-        art = art.replace("100x100bb.jpg", "600x600bb.jpg")
-
-    ms = best.get("trackTimeMillis")
-    dur = round(float(ms) / 1000.0, 2) if isinstance(ms, (int, float)) and ms > 0 else None
-    rel = str(best.get("releaseDate") or "")
-    year = rel[:4] if len(rel) >= 4 else ""
-
-    return FamousSongInfo(
-        title=str(best.get("trackName") or title_q),
-        artist=str(best.get("artistName") or artist_q or "Unknown Artist"),
-        album=str(best.get("collectionName") or ""),
-        genre=str(best.get("primaryGenreName") or ""),
-        release_year=year,
-        duration_sec=dur,
-        artwork_url=art,
-        preview_url=str(best.get("previewUrl") or ""),
-        official_url=str(best.get("trackViewUrl") or ""),
-        source="itunes",
-        is_copyrighted_commercial=True,
+    """Resolve the single best matching famous song for any natural/reversed/typo'd query."""
+    matches, _ = search_famous_songs(
+        raw_text,
+        artist=artist,
+        limit=1,
+        timeout_sec=timeout_sec,
+        user_agent=user_agent,
     )
+    return matches[0][0] if matches else None
 
 
 def find_legal_soundalike_queries(song: FamousSongInfo, emotion: str) -> list[str]:

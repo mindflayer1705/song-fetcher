@@ -535,12 +535,12 @@ _HOOK_PREFIX: dict[str, str] = {
 }
 
 _CAMERA_MOTIONS = (
-    "slow dramatic push-in toward eyes",
-    "gentle vertical pan following falling rain",
-    "subtle parallax drift across foreground bokeh",
-    "wide dolly pullback revealing the skyline",
-    "handheld intimate tremor transitioning to stillness",
-    "cinematic slow-motion orbit with glowing lens flare",
+    "whip-in dolly zoom + RGB smear frame toward eyes (12fps Spider-Verse cadence)",
+    "smooth multi-layer parallax pan with swaying scarf & angled rain streaks",
+    "slow creeping push-in, dutch tilt 6°, drifting bokeh & halftone pulse",
+    "sweeping upward pullback revealing glowing neon skyline & light bloom",
+    "sharp snap-zoom freeze + diagonal comic panel split + micro camera shake",
+    "cinematic slow-motion orbit with radiant particles, wave rings & loop fade",
 )
 
 
